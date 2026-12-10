@@ -1,0 +1,2793 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pahlawan Pancasila: The Journey of Indonesian History</title>
+    <!-- Memuat Tailwind CSS untuk tata letak UI responsif dan modal -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Tone.js untuk efek suara retro-modern sintetis tanpa file eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Memuat Font Google Cinzel & Plus Jakarta Sans untuk nuansa epik sejarah dan keterbacaan -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #1c1917;
+        }
+        .font-epic {
+            font-family: 'Cinzel', serif;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+        /* Animasi melayang untuk ikon & notifikasi */
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.6)); }
+            50% { transform: scale(1.04); filter: drop-shadow(0 0 18px rgba(239, 68, 68, 0.8)); }
+        }
+        .animate-glow {
+            animation: pulseGlow 2.5s infinite ease-in-out;
+        }
+        @keyframes slideDownFade {
+            0% { opacity: 0; transform: translate(-50%, -30px) scale(0.9); }
+            15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -20px) scale(0.95); }
+        }
+        .tier-banner-anim {
+            animation: slideDownFade 3.6s forwards cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        /* Gaya tombol kontrol layar sentuh */
+        .control-btn {
+            background: rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+            transition: transform 0.08s ease, background 0.1s ease;
+        }
+        .control-btn:active, .control-btn.pressed {
+            transform: scale(0.91);
+            background: rgba(245, 158, 11, 0.45);
+            border-color: #fbbf24;
+        }
+        /* Scrollbar halus untuk panduan */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.05);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(180, 83, 9, 0.4);
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative overflow-hidden bg-stone-900">
+
+    <!-- Kanvas Utama Permainan -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD (Heads-Up Display) Atas Saat Bermain -->
+    <div id="hudContainer" class="hidden absolute top-0 left-0 w-full p-2.5 sm:p-4 pointer-events-none flex flex-col gap-2 z-10">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- Panel Nyawa, Energi Senjata & Skor -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 bg-stone-950/75 backdrop-blur-md border border-amber-500/30 px-3 py-2 rounded-2xl shadow-lg text-white">
+                <!-- Nyawa / Hati -->
+                <div class="flex items-center gap-1" id="heartsDisplay" title="Nyawa Pahlawan">
+                    <!-- Diisi via JS -->
+                </div>
+
+                <div class="h-5 w-px bg-stone-700 mx-0.5"></div>
+
+                <!-- Energi Cakra / Bambu Runcing -->
+                <div class="flex items-center gap-1.5" title="Energi Senjata Cakra Merah-Putih">
+                    <span class="text-sm sm:text-base">⚡</span>
+                    <div class="w-20 sm:w-28 h-3 bg-stone-800 rounded-full overflow-hidden border border-amber-400/40 p-0.5">
+                        <div id="energyBar" class="h-full bg-gradient-to-r from-red-500 via-amber-400 to-white rounded-full transition-all duration-150" style="width: 100%;"></div>
+                    </div>
+                    <span id="energyText" class="text-xs font-bold text-amber-300 w-7 text-right">100</span>
+                </div>
+
+                <div class="h-5 w-px bg-stone-700 mx-0.5 hidden sm:block"></div>
+
+                <!-- Skor -->
+                <div class="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-300">
+                    <span>🏆</span>
+                    <span id="scoreDisplay">0</span>
+                </div>
+            </div>
+
+            <!-- Panel Progres 10 Tugu Sejarah & Tier Kesulitan -->
+            <div class="flex items-center gap-2 sm:gap-3 bg-stone-950/75 backdrop-blur-md border border-red-500/30 px-3 py-2 rounded-2xl shadow-lg text-white">
+                <!-- Progres Tugu -->
+                <div class="flex items-center gap-1.5">
+                    <span class="text-sm sm:text-base">📜</span>
+                    <span class="text-xs sm:text-sm font-bold text-stone-200">Tugu:</span>
+                    <span id="monumentProgress" class="text-xs sm:text-sm font-extrabold text-emerald-400">0 / 10</span>
+                </div>
+
+                <div class="h-5 w-px bg-stone-700"></div>
+
+                <!-- Indikator Tier Tantangan -->
+                <div id="tierBadge" class="px-2.5 py-0.5 rounded-xl text-xs font-extrabold bg-emerald-600/90 text-white border border-emerald-300/40 shadow">
+                    TIER 1: PERINTIS
+                </div>
+
+                <!-- Tombol Suara & Jeda -->
+                <button id="soundToggleBtn" class="pointer-events-auto ml-1 w-8 h-8 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 flex items-center justify-center text-sm transition" title="Suara On/Off">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Banner Notifikasi Kenaikan Tingkat Kesulitan (Setiap 3 Soal) -->
+    <div id="tierNotification" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none w-11/12 max-w-md">
+        <div class="bg-gradient-to-r from-red-800 via-amber-700 to-red-800 border-2 border-amber-300 text-white px-5 py-3.5 rounded-2xl shadow-2xl text-center">
+            <div class="text-xs font-extrabold uppercase tracking-widest text-amber-200 mb-0.5">⚠️ ESKALASI TANTANGAN ARENA ⚠️</div>
+            <div id="tierNotifTitle" class="font-epic text-lg sm:text-xl font-black text-white drop-shadow">TIER 2: PEJUANG TANGGUH!</div>
+            <div id="tierNotifDesc" class="text-xs text-amber-100 mt-1">Kecepatan musuh, peluru meriam, dan rintangan meningkat!</div>
+        </div>
+    </div>
+
+    <!-- Kontrol Sentuh & Aksi di Layar (Responsif Mobile & Tablet) -->
+    <div id="touchControls" class="hidden fixed bottom-4 left-0 w-full px-4 sm:px-8 flex justify-between items-end z-20 pointer-events-none">
+        <!-- D-Pad Kiri & Kanan -->
+        <div class="flex gap-3 pointer-events-auto">
+            <button id="btnLeft" class="control-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-white text-2xl font-black" aria-label="Kiri">◀</button>
+            <button id="btnRight" class="control-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-white text-2xl font-black" aria-label="Kanan">▶</button>
+        </div>
+
+        <!-- Tombol 3 Skill Aksi (Pukul, Tendang, Panah) & Lompat -->
+        <div class="flex gap-2 sm:gap-3 pointer-events-auto items-end">
+            <button id="btnPunch" class="control-btn px-3 sm:px-3.5 h-14 sm:h-16 rounded-2xl flex flex-col items-center justify-center text-white font-extrabold border-orange-400/70 bg-orange-600/40" aria-label="Skill Memukul">
+                <span class="text-base sm:text-xl leading-none">👊</span>
+                <span class="text-[9px] sm:text-[11px] tracking-wider mt-0.5">PUKUL</span>
+            </button>
+            <button id="btnKick" class="control-btn px-3 sm:px-3.5 h-14 sm:h-16 rounded-2xl flex flex-col items-center justify-center text-white font-extrabold border-purple-400/70 bg-purple-600/40" aria-label="Skill Menendang">
+                <span class="text-base sm:text-xl leading-none">🦵</span>
+                <span class="text-[9px] sm:text-[11px] tracking-wider mt-0.5">TENDANG</span>
+            </button>
+            <button id="btnArrow" class="control-btn px-3 sm:px-3.5 h-14 sm:h-16 rounded-2xl flex flex-col items-center justify-center text-white font-extrabold border-red-400/70 bg-red-600/40" aria-label="Skill Menembakkan Panah">
+                <span class="text-base sm:text-xl leading-none">🏹</span>
+                <span class="text-[9px] sm:text-[11px] tracking-wider mt-0.5">PANAH</span>
+            </button>
+            <button id="btnJump" class="control-btn px-3.5 sm:px-5 h-14 sm:h-16 rounded-2xl flex flex-col items-center justify-center text-white font-extrabold border-amber-400/70 bg-amber-600/40" aria-label="Lompat">
+                <span class="text-base sm:text-xl leading-none">▲</span>
+                <span class="text-[9px] sm:text-[11px] tracking-wider mt-0.5">LOMPAT</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- LAYAR UTAMA / MENU AWAL & PANDUAN LENGKAP -->
+    <div id="startScreen" class="fixed inset-0 z-40 flex items-center justify-center bg-gradient-to-b from-red-950/90 via-stone-900/95 to-stone-950/95 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+        <div class="bg-stone-50 text-stone-800 w-full max-w-2xl rounded-3xl shadow-2xl border-4 border-amber-500/80 overflow-hidden my-auto">
+            <!-- Header Hero Merah Putih Emas -->
+            <div class="bg-gradient-to-r from-red-700 via-red-600 to-amber-600 p-5 sm:p-6 text-center text-white relative overflow-hidden">
+                <div class="inline-flex items-center gap-2 bg-black/25 px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase mb-2 border border-white/20">
+                    <span>🇮🇩</span> Edisi Petualangan Aksi & Sejarah
+                </div>
+                <h1 class="font-epic text-2xl sm:text-4xl font-black tracking-wide drop-shadow-md">
+                    PAHLAWAN PANCASILA
+                </h1>
+                <p class="text-xs sm:text-sm text-amber-100 font-semibold mt-1">
+                    The Journey of Indonesian History
+                </p>
+            </div>
+
+            <!-- Isi Panduan Fitur Baru -->
+            <div class="p-4 sm:p-6 space-y-3.5 max-h-[62vh] overflow-y-auto">
+                <!-- PILIH KARAKTER PAHLAWAN -->
+                <div class="bg-stone-100 p-3.5 rounded-2xl border-2 border-amber-400/70">
+                    <h4 class="font-bold text-stone-900 mb-2 flex items-center gap-1.5 text-sm sm:text-base">
+                        <span>🦸</span> Pilih Karakter Pahlawanmu:
+                    </h4>
+                    <div id="characterSelectGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <button type="button" data-char="bima" class="char-card text-left p-3 rounded-xl border-2 border-red-600 bg-red-50 shadow-sm transition cursor-pointer">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="font-extrabold text-red-900 text-sm">🔥 BIMA</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">SEIMBANG</span>
+                            </div>
+                            <p class="text-[11px] text-stone-700 leading-snug">Ksatria Merah-Putih. Kombo tinju berapi & panah cepat (5 ❤️ | 100 ⚡).</p>
+                        </button>
+                        <button type="button" data-char="srikandi" class="char-card text-left p-3 rounded-xl border-2 border-stone-200 bg-white hover:border-amber-400 transition cursor-pointer">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="font-extrabold text-amber-900 text-sm">🏹 SRIKANDI</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">AHLI PANAH</span>
+                            </div>
+                            <p class="text-[11px] text-stone-700 leading-snug">Pemanah Garuda. Gerak lincah & panah emas +6 DMG (5 ❤️ | 120 ⚡).</p>
+                        </button>
+                        <button type="button" data-char="gatot" class="char-card text-left p-3 rounded-xl border-2 border-stone-200 bg-white hover:border-emerald-500 transition cursor-pointer">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="font-extrabold text-emerald-900 text-sm">🛡️ GATOT</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">TANGGUH</span>
+                            </div>
+                            <p class="text-[11px] text-stone-700 leading-snug">Pendekar Blangkon. Nyawa ekstra & tendangan berat (6 ❤️ | 90 ⚡).</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sistem Senjata & Kontrol -->
+                <div class="bg-red-50 p-3.5 rounded-2xl border border-red-200">
+                    <h4 class="font-bold text-red-900 mb-1 flex items-center gap-1.5 text-sm sm:text-base">
+                        <span>⚡</span> 3 Skill Utama & Kontrol Pahlawan:
+                    </h4>
+                    <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm text-stone-700">
+                        <li><strong>Gerak & Lompat:</strong> <kbd class="px-1.5 py-0.5 bg-white border rounded text-xs font-bold">A/D</kbd> atau <kbd class="px-1.5 py-0.5 bg-white border rounded text-xs font-bold">◀/▶</kbd>, serta <kbd class="px-1.5 py-0.5 bg-white border rounded text-xs font-bold">W / ▲ / Spasi</kbd> (<em>Double Jump</em>).</li>
+                        <li><strong>👊 Pukul (<kbd class="px-1.5 py-0.5 bg-white border rounded text-xs font-bold">J/Z</kbd>), 🦵 Tendang (<kbd class="px-1.5 py-0.5 bg-white border rounded text-xs font-bold">K/X</kbd>), 🏹 Panah (<kbd class="px-1.5 py-0.5 bg-white border rounded text-xs font-bold">L/F</kbd>).</strong></li>
+                    </ul>
+                </div>
+
+                <!-- Materi Bab 1 Sejarah Lahirnya Pancasila & Boss Belanda -->
+                <div class="bg-amber-50 p-3.5 rounded-2xl border border-amber-200">
+                    <h4 class="font-bold text-amber-900 mb-1 flex items-center gap-1.5 text-sm sm:text-base">
+                        <span>📜</span> Bab 1: Sejarah Lahirnya Pancasila & Boss Kolonial:
+                    </h4>
+                    <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm text-stone-700">
+                        <li><strong>10 Tugu Materi Bab 1:</strong> Mengupas tuntas pembentukan BPUPKI, sidang 29 Mei–1 Juni 1945, Panitia Sembilan, Piagam Jakarta, hingga pengesahan Pancasila 18 Agustus 1945.</li>
+                        <li><strong>Boss Prajurit Belanda di Tugu ke-10:</strong> Kalahkan <em>Kapitein Van Der Berg</em> yang menjaga Tugu ke-10 sebelum membuka gerbang kemerdekaan!</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Tombol Mulai -->
+            <div class="p-4 sm:p-5 bg-stone-100 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="text-xs text-stone-600 text-center sm:text-left">
+                    Jawab benar setiap Tugu Sejarah untuk memperoleh bonus skor & pemulihan energi!
+                </div>
+                <button id="startGameBtn" class="animate-glow w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-extrabold text-sm sm:text-base tracking-wide shadow-xl transition transform active:scale-95 cursor-pointer">
+                    MULAI PERJALANAN 🚀
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL KUIS TUGU DOKUMEN SEJARAH -->
+    <div id="quizModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-5">
+        <div class="bg-stone-50 text-stone-900 w-full max-w-xl rounded-3xl shadow-2xl border-4 border-amber-500 overflow-hidden">
+            <!-- Header Tugu -->
+            <div class="bg-gradient-to-r from-amber-700 via-amber-600 to-red-700 px-5 py-4 text-white flex items-center justify-between">
+                <div>
+                    <span id="quizNumberBadge" class="inline-block bg-black/30 px-2.5 py-0.5 rounded-lg text-xs font-extrabold tracking-wider uppercase text-amber-200">
+                        TUGU SEJARAH #1 / 10
+                    </span>
+                    <h3 id="quizEraTitle" class="font-epic text-base sm:text-lg font-bold mt-0.5">
+                        Arsip Perjuangan Bangsa
+                    </h3>
+                </div>
+                <div class="text-3xl">📜</div>
+            </div>
+
+            <!-- Pertanyaan & Pilihan Ganda -->
+            <div class="p-5 sm:p-6">
+                <p id="quizQuestionText" class="text-sm sm:text-base font-bold text-stone-800 leading-relaxed mb-4">
+                    Memuat pertanyaan sejarah...
+                </p>
+
+                <div id="quizOptionsContainer" class="space-y-2.5">
+                    <!-- Tombol opsi jawaban A, B, C, D -->
+                </div>
+
+                <!-- Umpan Balik Jawaban -->
+                <div id="quizFeedbackBox" class="hidden mt-4 p-3.5 rounded-2xl text-xs sm:text-sm font-semibold border">
+                    <p id="quizFeedbackText"></p>
+                    <button id="quizContinueBtn" class="mt-3 w-full py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs sm:text-sm transition cursor-pointer">
+                        Lanjutkan Perjalanan ➔
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL AKHIR PERMAINAN (MENANG / KALAH) -->
+    <div id="endModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+        <div class="bg-stone-50 text-stone-900 w-full max-w-md rounded-3xl shadow-2xl border-4 border-amber-500 overflow-hidden text-center">
+            <div id="endHeaderBg" class="bg-gradient-to-r from-red-700 to-amber-600 p-6 text-white">
+                <div id="endEmoji" class="text-5xl mb-2">🏆</div>
+                <h2 id="endTitle" class="font-epic text-2xl sm:text-3xl font-black">MERDEKA!</h2>
+                <p id="endSubtitle" class="text-xs sm:text-sm text-amber-100 mt-1">Perjalanan Sejarah Selesai</p>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div class="grid grid-cols-3 gap-2 bg-stone-100 p-3.5 rounded-2xl border border-stone-200">
+                    <div>
+                        <div class="text-[11px] font-bold text-stone-500 uppercase">Skor Akhir</div>
+                        <div id="finalScore" class="text-lg sm:text-xl font-black text-amber-600">0</div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-bold text-stone-500 uppercase">Tugu Terbuka</div>
+                        <div id="finalMonuments" class="text-lg sm:text-xl font-black text-emerald-600">0/10</div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-bold text-stone-500 uppercase">Tier Tertinggi</div>
+                        <div id="finalTier" class="text-lg sm:text-xl font-black text-red-600">Tier 1</div>
+                    </div>
+                </div>
+
+                <p id="endMessage" class="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                    Semangat juangmu menerangi jalan menuju kemerdekaan Indonesia!
+                </p>
+
+                <button id="restartGameBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-extrabold text-sm sm:text-base shadow-lg transition transform active:scale-95 cursor-pointer">
+                    MAIN LAGI 🔄
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * PAHLAWAN PANCASILA: THE JOURNEY OF INDONESIAN HISTORY (HD 2X EDITION)
+         * Fokus Materi Bab 1: Sejarah Lahirnya Pancasila & Boss Prajurit Belanda
+         * ============================================================================
+         */
+
+        // --- 1. BANK SOAL FOKUS BAB 1: SEJARAH LAHIRNYA PANCASILA (10 TUGU) ---
+        const HISTORY_QUESTIONS_POOL = [
+            {
+                era: "Bab 1 • Pembentukan BPUPKI (1945)",
+                question: "Badan Penyelidik Usaha-Usaha Persiapan Kemerdekaan Indonesia (BPUPKI) dibentuk oleh pemerintah Jepang pada tanggal 1 Maret 1945 dengan nama Jepang...",
+                options: ["Dokuritsu Junbi Inkai", "Dokuritsu Junbi Cosakai", "Seinendan", "Keibodan"],
+                correct: 1,
+                explanation: "BPUPKI dalam bahasa Jepang disebut Dokuritsu Junbi Cosakai, sedangkan PPKI disebut Dokuritsu Junbi Inkai."
+            },
+            {
+                era: "Bab 1 • Kepengurusan BPUPKI",
+                question: "Tokoh nasional yang ditunjuk menjadi Ketua BPUPKI (Dokuritsu Junbi Cosakai) saat resmi dilantik pada 28 Mei 1945 adalah...",
+                options: ["Ir. Soekarno", "Drs. Moh. Hatta", "Dr. K.R.T. Radjiman Wedyodiningrat", "Mr. Soepomo"],
+                correct: 2,
+                explanation: "Dr. K.R.T. Radjiman Wedyodiningrat menjabat sebagai Ketua BPUPKI didampingi R.P. Soeroso dan Ichibangase Yosio."
+            },
+            {
+                era: "Bab 1 • Agenda Sidang Pertama BPUPKI",
+                question: "Sidang pertama BPUPKI yang berlangsung dari tanggal 29 Mei hingga 1 Juni 1945 di Gedung Chuo Sangi In khusus membahas tentang...",
+                options: ["Rancangan dasar negara Indonesia merdeka", "Pemilihan Presiden dan Wakil Presiden", "Pembagian wilayah provinsi Indonesia", "Pembentukan tentara kebangsaan"],
+                correct: 0,
+                explanation: "Ketua BPUPKI Radjiman Wedyodiningrat meminta anggota merumuskan dasar negara (philosophische grondslag) bagi Indonesia merdeka."
+            },
+            {
+                era: "Bab 1 • Usulan Rumusan Dasar Negara (29 Mei 1945)",
+                question: "Tokoh yang pertama kali menyampaikan gagasan lima asas dasar negara secara lisan maupun tertulis pada sidang BPUPKI tanggal 29 Mei 1945 adalah...",
+                options: ["Mr. Mohammad Yamin", "Mr. Soepomo", "Ir. Soekarno", "K.H. Wachid Hasyim"],
+                correct: 0,
+                explanation: "Mr. Mohammad Yamin mengusulkan lima asas dasar negara pada hari pertama sidang BPUPKI, 29 Mei 1945."
+            },
+            {
+                era: "Bab 1 • Pidato Negara Integralistik (31 Mei 1945)",
+                question: "Pada tanggal 31 Mei 1945, Mr. Soepomo menyampaikan pidato mengenai teori negara integralistik (persatuan) serta lima dasar negara, salah satunya adalah...",
+                options: ["Internasionalisme", "Mufakat dan Demokrasi", "Kesejahteraan Sosial", "Kebangsaan Indonesia"],
+                correct: 1,
+                explanation: "Lima dasar usulan Mr. Soepomo (31 Mei 1945) adalah Persatuan, Kekeluargaan, Keseimbangan lahir dan batin, Musyawarah, serta Keadilan rakyat."
+            },
+            {
+                era: "Bab 1 • Pidato Lahirnya Pancasila (1 Juni 1945)",
+                question: "Dalam pidatonya pada tanggal 1 Juni 1945, Ir. Soekarno mengusulkan nama dasar negara 'Pancasila' atas petunjuk seorang ahli bahasa bernama...",
+                options: ["Muhammad Yamin", "Ki Hajar Dewantara", "Agus Salim", "Soepomo"],
+                correct: 0,
+                explanation: "Ir. Soekarno menyebut istilah 'Pancasila' (Panca = lima, Sila = asas/dasar) atas petunjuk teman beliau seorang ahli bahasa, Mr. Moh. Yamin."
+            },
+            {
+                era: "Bab 1 • Konsep Trisila dan Ekasila (1 Juni 1945)",
+                question: "Dalam pidato 1 Juni 1945, Ir. Soekarno menjelaskan bahwa apabila kelima sila Pancasila diperas menjadi satu sila (Ekasila), maka intinya adalah...",
+                options: ["Ketuhanan", "Gotong Royong", "Kedaulatan Rakyat", "Keadilan"],
+                correct: 1,
+                explanation: "Ir. Soekarno memeras Pancasila menjadi Trisila (Socio-nationalisme, Socio-democratie, Ketuhanan) dan Ekasila yaitu Gotong Royong."
+            },
+            {
+                era: "Bab 1 • Panitia Sembilan & Piagam Jakarta",
+                question: "Pada tanggal 22 Juni 1945, Panitia Sembilan berhasil menyepakati rancangan mukadimah hukum dasar yang oleh Mr. Moh. Yamin dinamakan...",
+                options: ["Dasasila Bandung", "Piagam Jakarta (Jakarta Charter)", "Tritura", "Sumpah Palapa"],
+                correct: 1,
+                explanation: "Piagam Jakarta (Jakarta Charter) dirumuskan oleh Panitia Sembilan pada 22 Juni 1945 sebagai jembatan antara golongan kebangsaan dan Islam."
+            },
+            {
+                era: "Bab 1 • Perubahan Sila Pertama Piagam Jakarta",
+                question: "Demi menjaga persatuan dan keutuhan bangsa Indonesia yang beragam, tujuh kata pada sila pertama Piagam Jakarta diubah menjadi...",
+                options: ["Ketuhanan yang Berkebudayaan", "Ketuhanan Yang Maha Esa", "Ketuhanan dan Kemanusiaan", "Persatuan Ketuhanan Indonesia"],
+                correct: 1,
+                explanation: "Atas usul Drs. Moh. Hatta setelah berdiskusi dengan tokoh-tokoh agama, sila pertama disepakati menjadi 'Ketuhanan Yang Maha Esa'."
+            },
+            {
+                era: "Bab 1 • Pengesahan Pancasila sebagai Dasar Negara",
+                question: "Rumusan resmi dan sah Pancasila sebagai dasar negara Republik Indonesia tercantum dalam Pembukaan UUD 1945 alinea keempat yang disahkan oleh PPKI pada tanggal...",
+                options: ["1 Juni 1945", "22 Juni 1945", "17 Agustus 1945", "18 Agustus 1945"],
+                correct: 3,
+                explanation: "Pada 18 Agustus 1945, PPKI mengesahkan UUD 1945 yang di dalam Pembukaannya memuat rumusan resmi Pancasila sebagai dasar negara."
+            }
+        ];
+
+        // --- KONFIGURASI 3 KARAKTER PAHLAWAN ---
+        const CHARACTER_PRESETS = {
+            bima: {
+                id: "bima",
+                name: "Bima",
+                maxHp: 5,
+                maxEnergy: 100,
+                speed: 4.9,
+                punchBonus: 3,
+                kickBonus: 2,
+                arrowBonus: 0,
+                tunicMain: "#dc2626",
+                tunicTrim: "#facc15",
+                hairColor: "#f97316",
+                headgear: "headband"
+            },
+            srikandi: {
+                id: "srikandi",
+                name: "Srikandi",
+                maxHp: 5,
+                maxEnergy: 120,
+                speed: 5.5,
+                punchBonus: 0,
+                kickBonus: 2,
+                arrowBonus: 6,
+                tunicMain: "#b45309",
+                tunicTrim: "#fde047",
+                hairColor: "#1c1917",
+                headgear: "sanggul"
+            },
+            gatot: {
+                id: "gatot",
+                name: "Gatot",
+                maxHp: 6,
+                maxEnergy: 90,
+                speed: 4.5,
+                punchBonus: 4,
+                kickBonus: 5,
+                arrowBonus: 0,
+                tunicMain: "#047857",
+                tunicTrim: "#fbbf24",
+                hairColor: "#18181b",
+                headgear: "blangkon"
+            }
+        };
+        let selectedCharId = "bima";
+
+        // --- 2. SISTEM EFEK SUARA SINTETIS (TONE.JS TANPA URL EKSTERNAL) ---
+        class SoundEffects {
+            constructor() {
+                this.enabled = true;
+                this.initialized = false;
+                this.synth = null;
+                this.noiseSynth = null;
+                this.lastSynthTime = 0;
+                this.lastNoiseTime = 0;
+            }
+
+            async init() {
+                if (this.initialized) return;
+                try {
+                    await Tone.start();
+                    this.synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.2 }
+                    }).toDestination();
+                    this.synth.volume.value = -10;
+
+                    this.noiseSynth = new Tone.NoiseSynth({
+                        noise: { type: "white" },
+                        envelope: { attack: 0.005, decay: 0.12, sustain: 0 }
+                    }).toDestination();
+                    this.noiseSynth.volume.value = -14;
+
+                    // Sintetis Backsound Musik Bali "Janger" (Nuansa Gamelan & Kendang)
+                    this.bgmSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "sine" },
+                        envelope: { attack: 0.015, decay: 0.28, sustain: 0.12, release: 0.35 }
+                    }).toDestination();
+                    this.bgmSynth.volume.value = -15;
+
+                    this.bassSynth = new Tone.MembraneSynth({
+                        pitchDecay: 0.04,
+                        octaves: 3,
+                        envelope: { attack: 0.005, decay: 0.18, sustain: 0 }
+                    }).toDestination();
+                    this.bassSynth.volume.value = -18;
+
+                    // Pola Melodi "Janger" (Lagu Daerah Bali - Tangga Nada Pelog/Pentatonis)
+                    const jangerMelody = [
+                        "E5", "G5", "A5", "G5", "E5", "D5", "C5", "D5",
+                        "E5", "G5", "A5", "C6", "A5", "G5", "E5", null,
+                        "A5", "G5", "E5", "D5", "E5", "G5", "E5", "D5",
+                        "C5", "D5", "E5", "G5", "E5", "D5", "C5", null
+                    ];
+                    const kendangPattern = [
+                        "C2", null, "G2", null, "C2", "G2", "C2", null
+                    ];
+
+                    let stepIdx = 0;
+                    this.bgmLoop = new Tone.Loop((time) => {
+                        if (!this.enabled) return;
+                        try {
+                            const note = jangerMelody[stepIdx % jangerMelody.length];
+                            if (note) {
+                                this.bgmSynth.triggerAttackRelease(note, "8n", time);
+                            }
+                            const beat = kendangPattern[stepIdx % kendangPattern.length];
+                            if (beat) {
+                                this.bassSynth.triggerAttackRelease(beat, "16n", time);
+                            }
+                        } catch (e) {}
+                        stepIdx++;
+                    }, "8n");
+
+                    Tone.Transport.bpm.value = 128;
+
+                    this.initialized = true;
+                } catch (e) {
+                    console.warn("Audio belum aktif:", e);
+                }
+            }
+
+            startBgm() {
+                if (!this.initialized || !this.enabled) return;
+                try {
+                    if (Tone.Transport.state !== "started") {
+                        Tone.Transport.start();
+                    }
+                    if (this.bgmLoop && this.bgmLoop.state !== "started") {
+                        this.bgmLoop.start(0);
+                    }
+                } catch (e) {}
+            }
+
+            stopBgm() {
+                if (!this.initialized) return;
+                try {
+                    if (this.bgmLoop && this.bgmLoop.state === "started") {
+                        this.bgmLoop.stop();
+                    }
+                    if (Tone.Transport.state === "started") {
+                        Tone.Transport.stop();
+                    }
+                } catch (e) {}
+            }
+
+            setBgmDucking(isDucked) {
+                if (!this.initialized || !this.bgmSynth) return;
+                try {
+                    this.bgmSynth.volume.value = isDucked ? -23 : -15;
+                } catch (e) {}
+            }
+
+            getSafeSynthTime(offset = 0) {
+                const now = Tone.now() + offset;
+                this.lastSynthTime = Math.max(now, this.lastSynthTime + 0.005);
+                return this.lastSynthTime;
+            }
+
+            getSafeNoiseTime(offset = 0) {
+                const now = Tone.now() + offset;
+                this.lastNoiseTime = Math.max(now, this.lastNoiseTime + 0.005);
+                return this.lastNoiseTime;
+            }
+
+            playJump() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    const t1 = this.getSafeSynthTime(0);
+                    const t2 = this.getSafeSynthTime(0.05);
+                    this.synth.triggerAttackRelease("C4", "32n", t1);
+                    this.synth.triggerAttackRelease("G4", "32n", t2);
+                } catch (e) {}
+            }
+
+            playShoot() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    const t1 = this.getSafeSynthTime(0);
+                    const t2 = this.getSafeSynthTime(0.03);
+                    this.synth.triggerAttackRelease("E5", "32n", t1);
+                    this.synth.triggerAttackRelease("A4", "32n", t2);
+                } catch (e) {}
+            }
+
+            playHitEnemy() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    this.noiseSynth.triggerAttackRelease("16n", this.getSafeNoiseTime());
+                    this.synth.triggerAttackRelease("D3", "16n", this.getSafeSynthTime(0));
+                } catch (e) {}
+            }
+
+            playShieldBlock() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    this.synth.triggerAttackRelease("B4", "32n", this.getSafeSynthTime(0));
+                } catch (e) {}
+            }
+
+            playPickup() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    const t1 = this.getSafeSynthTime(0);
+                    const t2 = this.getSafeSynthTime(0.06);
+                    this.synth.triggerAttackRelease("E5", "32n", t1);
+                    this.synth.triggerAttackRelease("B5", "16n", t2);
+                } catch (e) {}
+            }
+
+            playHurt() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    const t1 = this.getSafeSynthTime(0);
+                    const t2 = this.getSafeSynthTime(0.08);
+                    this.synth.triggerAttackRelease("F3", "16n", t1);
+                    this.synth.triggerAttackRelease("C3", "8n", t2);
+                } catch (e) {}
+            }
+
+            playQuizCorrect() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    this.synth.triggerAttackRelease("C5", "16n", this.getSafeSynthTime(0));
+                    this.synth.triggerAttackRelease("E5", "16n", this.getSafeSynthTime(0.08));
+                    this.synth.triggerAttackRelease("G5", "16n", this.getSafeSynthTime(0.16));
+                    this.synth.triggerAttackRelease("C6", "8n", this.getSafeSynthTime(0.24));
+                } catch (e) {}
+            }
+
+            playTierUp() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    this.synth.triggerAttackRelease(["G4", "B4", "D5"], "8n", this.getSafeSynthTime(0));
+                    this.synth.triggerAttackRelease(["C5", "E5", "G5"], "4n", this.getSafeSynthTime(0.18));
+                } catch (e) {}
+            }
+        }
+        const sfx = new SoundEffects();
+
+        // --- 3. INISIALISASI KANVAS & KONFIGURASI (GRAFIK HD 2X RETINA) ---
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        let VIEW_W = window.innerWidth;
+        let VIEW_H = window.innerHeight;
+        let DPR = Math.min(2, window.devicePixelRatio || 1);
+
+        function resizeCanvas() {
+            VIEW_W = window.innerWidth;
+            VIEW_H = window.innerHeight;
+            DPR = Math.min(2, window.devicePixelRatio || 1);
+            canvas.width = Math.floor(VIEW_W * DPR);
+            canvas.height = Math.floor(VIEW_H * DPR);
+            ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        // Konstanta Fisika & Dunia
+        const GRAVITY = 0.62;
+        const GROUND_BASE_Y = 520; // Koordinat logis dasar tanah (skala kamera otomatis menyesuaikan layar)
+        const TOTAL_MONUMENTS = 10;
+
+        // Definisi Tier Kesulitan (Meningkat Otomatis Setelah Soal ke-3, ke-6, dan ke-9)
+        const TIER_CONFIGS = [
+            {
+                tier: 1,
+                name: "TIER 1: PERINTIS",
+                badgeClass: "bg-emerald-600/90 text-white border-emerald-300/40",
+                enemySpeedMult: 1.0,
+                cannonCooldownMult: 1.0,
+                cannonBulletSpeed: 4.5,
+                platformSpeedMult: 1.0,
+                desc: "Perjalanan dimulai! Waspadai patroli dan kumpulkan energi Cakra."
+            },
+            {
+                tier: 2,
+                name: "TIER 2: PEJUANG TANGGUH",
+                badgeClass: "bg-amber-600/95 text-white border-amber-200/60",
+                enemySpeedMult: 1.32,
+                cannonCooldownMult: 0.78,
+                cannonBulletSpeed: 5.8,
+                platformSpeedMult: 1.25,
+                desc: "3 Soal Terlampaui! Musuh bergerak lebih agresif & meriam menembak lebih cepat!"
+            },
+            {
+                tier: 3,
+                name: "TIER 3: GARDA NUSANTARA",
+                badgeClass: "bg-orange-600/95 text-white border-orange-200/70",
+                enemySpeedMult: 1.62,
+                cannonCooldownMult: 0.62,
+                cannonBulletSpeed: 7.0,
+                platformSpeedMult: 1.5,
+                desc: "6 Soal Terlampaui! Penjaga perisai, drone udara, & platform bergerak makin cepat!"
+            },
+            {
+                tier: 4,
+                name: "TIER 4: PAHLAWAN KEMERDEKAAN",
+                badgeClass: "bg-red-600/95 text-white border-yellow-300",
+                enemySpeedMult: 1.9,
+                cannonCooldownMult: 0.48,
+                cannonBulletSpeed: 8.2,
+                platformSpeedMult: 1.75,
+                desc: "9 Soal Terlampaui! Tantangan puncak menuju Portal Kemerdekaan!"
+            }
+        ];
+
+        // --- 4. STATE UTAMA PERMAINAN ---
+        let gameState = "START"; // START, PLAYING, QUIZ, GAMEOVER, VICTORY
+        let score = 0;
+        let solvedCount = 0;
+        let currentTierIndex = 0;
+        let maxTierReached = 1;
+        let cameraX = 0;
+        let worldEndX = 12000;
+        let screenShake = 0;
+        let frameCount = 0;
+
+        // Input Keyboard & Touch
+        const keys = {
+            left: false,
+            right: false,
+            up: false,
+            shoot: false
+        };
+
+        // Objek Pahlawan
+        const player = {
+            x: 120,
+            y: 350,
+            w: 36,
+            h: 54,
+            vx: 0,
+            vy: 0,
+            speed: 4.8,
+            jumpForce: -13.2,
+            grounded: false,
+            jumpsLeft: 2,
+            facing: 1, // 1 = kanan, -1 = kiri
+            hp: 5,
+            maxHp: 5,
+            energy: 100,
+            maxEnergy: 100,
+            shootCooldown: 0,
+            attackTimer: 0,
+            attackType: "none", // "punch" | "kick" | "arrow"
+            combo: 0,
+            comboReset: 0,
+            hitSet: new Set(),
+            invulnTimer: 0,
+            animTimer: 0,
+            standingPlatform: null
+        };
+
+        // Koleksi Entitas Dunia
+        let platforms = [];
+        let movingPlatforms = [];
+        let spikes = [];
+        let enemies = [];
+        let enemyBullets = [];
+        let projectiles = [];
+        let pickups = [];
+        let destructibles = [];
+        let monuments = [];
+        let particles = [];
+        let floatingTexts = [];
+        let activeMonument = null;
+
+        // --- 5. PEMBANGUN LEVEL DINAMIS (1 SESI = 10 TUGU SEJARAH) ---
+        function buildSessionWorld() {
+            platforms = [];
+            movingPlatforms = [];
+            spikes = [];
+            enemies = [];
+            enemyBullets = [];
+            projectiles = [];
+            pickups = [];
+            destructibles = [];
+            monuments = [];
+            particles = [];
+            floatingTexts = [];
+
+            // Zona Awal Aman (Tebing Batu Berumput gaya Dan The Man)
+            platforms.push({ x: -100, y: GROUND_BASE_Y, w: 720, h: 260, type: "cliff" });
+
+            let cursorX = 620;
+            const segmentSpacing = 1120;
+
+            for (let i = 0; i < TOTAL_MONUMENTS; i++) {
+                const segStart = cursorX;
+                const segWidth = segmentSpacing;
+
+                // Buat variasi segmen jembatan dermaga kayu, tebing batu, dan jurang sungai
+                if (i % 2 === 0) {
+                    const gapStart = segStart + 330;
+                    const gapWidth = 135 + Math.min(55, i * 5);
+
+                    platforms.push({ x: segStart, y: GROUND_BASE_Y, w: gapStart - segStart, h: 260, type: "dock" });
+                    platforms.push({
+                        x: gapStart + gapWidth,
+                        y: GROUND_BASE_Y,
+                        w: segWidth - (gapStart - segStart) - gapWidth,
+                        h: 260,
+                        type: "cliff"
+                    });
+
+                    // Platform bergerak di atas jurang sungai
+                    movingPlatforms.push({
+                        x: gapStart + 15,
+                        y: GROUND_BASE_Y - 35,
+                        w: 92,
+                        h: 18,
+                        startX: gapStart + 15,
+                        startY: GROUND_BASE_Y - 35,
+                        rangeX: 35,
+                        rangeY: 22,
+                        baseSpeed: 1.1 + i * 0.05,
+                        phase: i * 1.1,
+                        dx: 0,
+                        dy: 0
+                    });
+                } else {
+                    platforms.push({ x: segStart, y: GROUND_BASE_Y, w: segWidth, h: 260, type: "dock" });
+                }
+
+                // Panggung Kayu Bertingkat (Gaya Menara Panggung di Gambar Referensi)
+                const plat1X = segStart + 170;
+                const plat1Y = GROUND_BASE_Y - 105;
+                platforms.push({ x: plat1X, y: plat1Y, w: 175, h: 16, type: "stage" });
+
+                const plat2X = segStart + 520;
+                const plat2Y = GROUND_BASE_Y - 145;
+                platforms.push({ x: plat2X, y: plat2Y, w: 185, h: 16, type: "stage" });
+
+                // Peti Kayu (2 HP) & Guci Tanah Liat yang Bisa Dihancurkan dengan Pukul/Tendang/Panah
+                destructibles.push({
+                    x: plat1X + 68,
+                    y: plat1Y - 34,
+                    w: 34,
+                    h: 34,
+                    kind: "crate",
+                    hp: 2,
+                    loot: i % 2 === 0 ? "energy" : "heart"
+                });
+                destructibles.push({
+                    x: segStart + 430,
+                    y: GROUND_BASE_Y - 36,
+                    w: 28,
+                    h: 36,
+                    kind: "vase",
+                    hp: 1,
+                    loot: "coin"
+                });
+
+                // Jebakan Duri Besi (Spikes)
+                if (i >= 1) {
+                    spikes.push({
+                        x: segStart + 260,
+                        y: GROUND_BASE_Y - 18,
+                        w: 54,
+                        h: 18
+                    });
+                }
+
+                // 4 Jenis Musuh Variatif
+                // 1. Prajurit Patroli Darat
+                enemies.push({
+                    type: "patrol",
+                    x: segStart + 110,
+                    y: GROUND_BASE_Y - 46,
+                    w: 36,
+                    h: 46,
+                    minX: segStart + 40,
+                    maxX: segStart + 310,
+                    baseVx: 1.5,
+                    vx: 1.5,
+                    vy: 0,
+                    dir: 1,
+                    hp: 30,
+                    maxHp: 30,
+                    hurtTimer: 0,
+                    hitFlash: 0,
+                    anim: 0
+                });
+
+                // 2. Drone Pengintai Udara (Terbang naik-turun)
+                enemies.push({
+                    type: "drone",
+                    x: segStart + 440,
+                    y: GROUND_BASE_Y - 185,
+                    baseY: GROUND_BASE_Y - 185,
+                    w: 40,
+                    h: 30,
+                    minX: segStart + 360,
+                    maxX: segStart + 680,
+                    baseVx: 1.8,
+                    dir: -1,
+                    ampY: 36,
+                    phase: i * 0.9,
+                    hp: 24,
+                    maxHp: 24,
+                    hitFlash: 0
+                });
+
+                // 3. Penjaga Perisai (Kebal injakan, memiliki HP tinggi, harus dipukul/ditendang/dipanah!)
+                if (i >= 1) {
+                    enemies.push({
+                        type: "shield",
+                        x: segStart + 640,
+                        y: GROUND_BASE_Y - 52,
+                        w: 42,
+                        h: 52,
+                        minX: segStart + 560,
+                        maxX: segStart + 820,
+                        baseVx: 1.2,
+                        vx: 1.2,
+                        vy: 0,
+                        dir: -1,
+                        hp: 50,
+                        maxHp: 50,
+                        hurtTimer: 0,
+                        hitFlash: 0,
+                        anim: 0
+                    });
+                }
+
+                // 4. Meriam Penjaga (Menembakkan bola meriam berkala)
+                if (i >= 2 && i % 2 === 0) {
+                    enemies.push({
+                        type: "cannon",
+                        x: plat2X + 120,
+                        y: plat2Y - 40,
+                        w: 46,
+                        h: 40,
+                        dir: -1,
+                        baseInterval: 135,
+                        cooldown: 80,
+                        hp: 45,
+                        maxHp: 45,
+                        hitFlash: 0
+                    });
+                }
+
+                // Item Koin Emas & Penyegar Energi Cakra
+                pickups.push({
+                    x: plat1X + 35,
+                    y: plat1Y - 26,
+                    type: "coin",
+                    collected: false,
+                    bobOffset: i * 0.7,
+                    physics: false
+                });
+                pickups.push({
+                    x: plat2X + 85,
+                    y: plat2Y - 28,
+                    type: "energy",
+                    collected: false,
+                    bobOffset: i * 1.3,
+                    physics: false
+                });
+
+                // Tugu Dokumen Sejarah ke-(i + 1)
+                const monumentX = segStart + segWidth - 150;
+                monuments.push({
+                    index: i,
+                    x: monumentX,
+                    y: GROUND_BASE_Y - 82,
+                    w: 56,
+                    h: 82,
+                    solved: false,
+                    questionData: HISTORY_QUESTIONS_POOL[i % HISTORY_QUESTIONS_POOL.length]
+                });
+
+                // BOSS KOMANDAN PRAJURIT BELANDA MENJAGA TUGU KE-10!
+                if (i === TOTAL_MONUMENTS - 1) {
+                    enemies.push({
+                        type: "dutch_boss",
+                        name: "KAPITEIN VAN DER BERG (BOSS KOLONIAL)",
+                        x: monumentX - 180,
+                        y: GROUND_BASE_Y - 78,
+                        w: 56,
+                        h: 78,
+                        minX: segStart + 420,
+                        maxX: monumentX - 30,
+                        baseVx: 1.85,
+                        vx: 1.85,
+                        vy: 0,
+                        dir: -1,
+                        hp: 180,
+                        maxHp: 180,
+                        hurtTimer: 0,
+                        hitFlash: 0,
+                        shootCooldown: 95,
+                        slashTimer: 0,
+                        anim: 0
+                    });
+                }
+
+                cursorX += segWidth;
+            }
+
+            // Zona Akhir: Portal Kemerdekaan
+            platforms.push({ x: cursorX, y: GROUND_BASE_Y, w: 650, h: 260, type: "cliff" });
+            worldEndX = cursorX + 340;
+        }
+
+        // --- 6. MANAJEMEN SESI & HUD ---
+        function startNewSession() {
+            sfx.init().then(() => {
+                sfx.setBgmDucking(false);
+                sfx.startBgm();
+            });
+            const charCfg = CHARACTER_PRESETS[selectedCharId] || CHARACTER_PRESETS.bima;
+            score = 0;
+            solvedCount = 0;
+            currentTierIndex = 0;
+            maxTierReached = 1;
+            cameraX = 0;
+            screenShake = 0;
+
+            player.x = 120;
+            player.y = GROUND_BASE_Y - player.h - 20;
+            player.vx = 0;
+            player.vy = 0;
+            player.speed = charCfg.speed;
+            player.hp = charCfg.maxHp;
+            player.maxHp = charCfg.maxHp;
+            player.energy = charCfg.maxEnergy;
+            player.maxEnergy = charCfg.maxEnergy;
+            player.facing = 1;
+            player.invulnTimer = 0;
+            player.jumpsLeft = 2;
+            player.attackTimer = 0;
+            player.attackType = "none";
+            player.combo = 0;
+            player.comboReset = 0;
+            player.hitSet.clear();
+
+            buildSessionWorld();
+            updateHUD();
+
+            document.getElementById("startScreen").classList.add("hidden");
+            document.getElementById("endModal").classList.add("hidden");
+            document.getElementById("quizModal").classList.add("hidden");
+            document.getElementById("hudContainer").classList.remove("hidden");
+            document.getElementById("touchControls").classList.remove("hidden");
+
+            gameState = "PLAYING";
+        }
+
+        function updateHUD() {
+            // Render Hati Nyawa
+            const heartsEl = document.getElementById("heartsDisplay");
+            let heartsHTML = "";
+            for (let i = 0; i < player.maxHp; i++) {
+                heartsHTML += i < player.hp
+                    ? '<span class="text-sm sm:text-base drop-shadow">❤️</span>'
+                    : '<span class="text-sm sm:text-base opacity-30">🖤</span>';
+            }
+            heartsEl.innerHTML = heartsHTML;
+
+            // Render Bar Energi Senjata
+            const pct = Math.max(0, Math.min(100, (player.energy / player.maxEnergy) * 100));
+            document.getElementById("energyBar").style.width = pct + "%";
+            document.getElementById("energyText").textContent = Math.round(player.energy);
+
+            // Render Skor & Progres Tugu
+            document.getElementById("scoreDisplay").textContent = score.toLocaleString("id-ID");
+            document.getElementById("monumentProgress").textContent = `${solvedCount} / ${TOTAL_MONUMENTS}`;
+
+            // Render Badge Tier Kesulitan
+            const cfg = TIER_CONFIGS[currentTierIndex];
+            const tierBadge = document.getElementById("tierBadge");
+            tierBadge.textContent = cfg.name;
+            tierBadge.className = `px-2.5 py-0.5 rounded-xl text-xs font-extrabold border shadow ${cfg.badgeClass}`;
+        }
+
+        // --- 7. NOTIFIKASI ESKALASI KESULITAN & BONUS NYAWA OTOMATIS TIAP 3 SOAL ---
+        function triggerTierEscalation(newTierIdx) {
+            currentTierIndex = Math.min(TIER_CONFIGS.length - 1, newTierIdx);
+            const cfg = TIER_CONFIGS[currentTierIndex];
+            maxTierReached = Math.max(maxTierReached, cfg.tier);
+
+            // Bonus Penambah +1 Nyawa setiap kelipatan 3 pertanyaan!
+            let lifeBonusText = "";
+            if (player.hp < player.maxHp) {
+                player.hp += 1;
+                lifeBonusText = " ❤️ +1 Bonus Nyawa!";
+                addFloatingText(player.x + player.w / 2, player.y - 34, "+1 NYAWA BONUS! ❤️", "#fda4af");
+            } else {
+                score += 200;
+                lifeBonusText = " ❤️ Nyawa Penuh (+200 Poin)!";
+                addFloatingText(player.x + player.w / 2, player.y - 34, "NYAWA PENUH +200! 🏆", "#fde047");
+            }
+            spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#fb7185", 18);
+
+            updateHUD();
+            sfx.playTierUp();
+            screenShake = 14;
+
+            const banner = document.getElementById("tierNotification");
+            document.getElementById("tierNotifTitle").textContent = `${cfg.name}!${lifeBonusText}`;
+            document.getElementById("tierNotifDesc").textContent = cfg.desc;
+
+            banner.classList.remove("hidden", "tier-banner-anim");
+            void banner.offsetWidth; // Force reflow agar animasi ulang berjalan
+            banner.classList.add("tier-banner-anim");
+        }
+
+        // --- 8. 3 SKILL UTAMA PAHLAWAN: MEMUKUL, MENENDANG, DAN MENEMBAKKAN PANAH ---
+        function skillPunch() {
+            if (gameState !== "PLAYING" || player.shootCooldown > 0) return;
+
+            player.attackType = "punch";
+            player.combo = player.comboReset > 0 ? (player.combo % 3) + 1 : 1;
+            player.attackTimer = 11;
+            player.shootCooldown = 13;
+            player.comboReset = 34;
+            player.hitSet.clear();
+
+            if (player.grounded) {
+                player.vx = player.facing * (player.combo === 3 ? 3.8 : 2.2);
+            }
+            sfx.playJump();
+            spawnParticles(
+                player.facing === 1 ? player.x + player.w + 8 : player.x - 8,
+                player.y + player.h * 0.45,
+                "#fdba74",
+                4
+            );
+        }
+
+        function skillKick() {
+            if (gameState !== "PLAYING" || player.shootCooldown > 0) return;
+
+            player.attackType = "kick";
+            player.combo = 0;
+            player.attackTimer = 14;
+            player.shootCooldown = 18;
+            player.hitSet.clear();
+
+            if (player.grounded) {
+                player.vx = player.facing * 5.2;
+            } else {
+                // Dorongan tendangan terbang (Flying Kick) di udara
+                player.vx = player.facing * 6.0;
+                player.vy = Math.min(player.vy, -2.5);
+            }
+            sfx.playJump();
+            spawnParticles(
+                player.facing === 1 ? player.x + player.w + 12 : player.x - 12,
+                player.y + player.h * 0.6,
+                "#c084fc",
+                6
+            );
+        }
+
+        function skillShootArrow() {
+            if (gameState !== "PLAYING" || player.shootCooldown > 0) return;
+
+            const charCfg = CHARACTER_PRESETS[selectedCharId] || CHARACTER_PRESETS.bima;
+            const ENERGY_COST = 10;
+            if (player.energy < ENERGY_COST) {
+                addFloatingText(player.x + player.w / 2, player.y - 12, "Energi Panah Habis! ⚡", "#fca5a5");
+                sfx.playShieldBlock();
+                return;
+            }
+
+            player.attackType = "arrow";
+            player.attackTimer = 12;
+            player.shootCooldown = 16;
+            player.energy -= ENERGY_COST;
+            sfx.playShoot();
+
+            projectiles.push({
+                x: player.facing === 1 ? player.x + player.w + 4 : player.x - 32,
+                y: player.y + player.h * 0.42,
+                w: 32,
+                h: 8,
+                vx: player.facing * 14.5,
+                dir: player.facing,
+                damage: 24 + charCfg.arrowBonus,
+                life: 65
+            });
+
+            spawnParticles(
+                player.facing === 1 ? player.x + player.w + 6 : player.x - 6,
+                player.y + player.h * 0.44,
+                "#fde047",
+                6
+            );
+            updateHUD();
+        }
+
+        function getPlayerAttackBox() {
+            const charCfg = CHARACTER_PRESETS[selectedCharId] || CHARACTER_PRESETS.bima;
+            if (player.attackType === "kick") {
+                const airKick = !player.grounded;
+                const reach = airKick ? 56 : 52;
+                return {
+                    x: player.facing === 1 ? player.x + player.w - 2 : player.x - reach + 2,
+                    y: player.y + (airKick ? 14 : 16),
+                    w: reach,
+                    h: 28,
+                    damage: (airKick ? 28 : 25) + charCfg.kickBonus,
+                    knockX: player.facing * 8.2,
+                    knockY: -4.8,
+                    label: airKick ? "TENDANGAN TERBANG!" : "TENDANGAN MAUT!"
+                };
+            }
+
+            // Default: Skill Memukul (Kombo Tinju 1-2-3)
+            const reach = player.combo === 3 ? 46 : 38;
+            return {
+                x: player.facing === 1 ? player.x + player.w - 4 : player.x - reach + 4,
+                y: player.y + 10,
+                w: reach,
+                h: 28,
+                damage: (player.combo === 3 ? 24 : 15) + charCfg.punchBonus,
+                knockX: player.facing * (player.combo === 3 ? 5.5 : 3.2),
+                knockY: -2.8,
+                label: player.combo === 3 ? "TINJU GARUDA!" : `PUKULAN ${player.combo}`
+            };
+        }
+
+        function spawnCoinBurst(x, y, count = 3, lootType = "coin") {
+            for (let i = 0; i < count; i++) {
+                pickups.push({
+                    x,
+                    y,
+                    vx: (Math.random() - 0.5) * 5.2,
+                    vy: -4.8 - Math.random() * 3,
+                    type: i === 0 ? lootType : "coin",
+                    collected: false,
+                    bobOffset: Math.random() * 3,
+                    physics: true
+                });
+            }
+        }
+
+        function damageDestructible(index) {
+            const d = destructibles[index];
+            d.hp -= 1;
+            sfx.playHitEnemy();
+            spawnParticles(d.x + d.w / 2, d.y + d.h / 2, d.kind === "crate" ? "#c68b59" : "#b45309", 9);
+            addFloatingText(d.x + d.w / 2, d.y - 10, d.hp > 0 ? "RETAK!" : "-10 HANCUR!", "#ef4444");
+
+            if (d.hp <= 0) {
+                score += 30;
+                spawnCoinBurst(d.x + d.w / 2, d.y + 8, d.kind === "crate" ? 3 : 2, d.loot);
+                destructibles.splice(index, 1);
+                updateHUD();
+            }
+        }
+
+        // --- 9. EFEK PARTIKEL & TEKS MELAYANG ---
+        function spawnParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1.5 + Math.random() * 4.5;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1,
+                    size: 3 + Math.random() * 4,
+                    color,
+                    alpha: 1,
+                    decay: 0.025 + Math.random() * 0.025
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = "#fde047") {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                alpha: 1,
+                vy: -1.3
+            });
+        }
+
+        // --- 10. SISTEM KUIS TUGU SEJARAH ---
+        function openMonumentQuiz(monument) {
+            gameState = "QUIZ";
+            sfx.setBgmDucking(true);
+            activeMonument = monument;
+            keys.left = false;
+            keys.right = false;
+            keys.up = false;
+
+            const qData = monument.questionData;
+            document.getElementById("quizNumberBadge").textContent = `TUGU SEJARAH #${monument.index + 1} / ${TOTAL_MONUMENTS}`;
+            document.getElementById("quizEraTitle").textContent = qData.era;
+            document.getElementById("quizQuestionText").textContent = qData.question;
+
+            const optionsEl = document.getElementById("quizOptionsContainer");
+            optionsEl.innerHTML = "";
+
+            const feedbackBox = document.getElementById("quizFeedbackBox");
+            feedbackBox.classList.add("hidden");
+
+            const labels = ["A", "B", "C", "D"];
+            qData.options.forEach((optText, idx) => {
+                const btn = document.createElement("button");
+                btn.className = "w-full text-left p-3 sm:p-3.5 rounded-2xl border-2 border-stone-200 hover:border-amber-500 bg-white hover:bg-amber-50 transition flex items-start gap-3 cursor-pointer font-semibold text-xs sm:text-sm text-stone-800";
+                btn.innerHTML = `
+                    <span class="w-6 h-6 rounded-lg bg-stone-200 text-stone-800 font-extrabold flex items-center justify-center shrink-0 text-xs">${labels[idx]}</span>
+                    <span class="pt-0.5">${optText}</span>
+                `;
+                btn.onclick = () => handleQuizAnswer(idx, btn);
+                optionsEl.appendChild(btn);
+            });
+
+            document.getElementById("quizModal").classList.remove("hidden");
+        }
+
+        function handleQuizAnswer(selectedIndex, clickedBtn) {
+            const qData = activeMonument.questionData;
+            const allBtns = document.getElementById("quizOptionsContainer").querySelectorAll("button");
+            allBtns.forEach(b => b.disabled = true);
+
+            const feedbackBox = document.getElementById("quizFeedbackBox");
+            const feedbackText = document.getElementById("quizFeedbackText");
+            feedbackBox.classList.remove("hidden", "bg-emerald-50", "border-emerald-300", "text-emerald-900", "bg-red-50", "border-red-300", "text-red-900");
+
+            if (selectedIndex === qData.correct) {
+                clickedBtn.classList.remove("border-stone-200", "bg-white");
+                clickedBtn.classList.add("border-emerald-500", "bg-emerald-100");
+                feedbackBox.classList.add("bg-emerald-50", "border-emerald-300", "text-emerald-900");
+                feedbackText.innerHTML = `✅ <strong>Jawaban Tepat! (+250 Poin & +45 Energi Cakra)</strong><br>${qData.explanation}`;
+
+                score += 250;
+                player.energy = Math.min(player.maxEnergy, player.energy + 45);
+                sfx.playQuizCorrect();
+            } else {
+                clickedBtn.classList.remove("border-stone-200", "bg-white");
+                clickedBtn.classList.add("border-red-500", "bg-red-100");
+                allBtns[qData.correct].classList.add("border-emerald-500", "bg-emerald-100");
+
+                feedbackBox.classList.add("bg-red-50", "border-red-300", "text-red-900");
+                feedbackText.innerHTML = `❌ <strong>Kurang Tepat! (+75 Poin Partisipasi & +20 Energi)</strong><br>${qData.explanation}`;
+
+                score += 75;
+                player.energy = Math.min(player.maxEnergy, player.energy + 20);
+                sfx.playHurt();
+            }
+
+            activeMonument.solved = true;
+            solvedCount++;
+            updateHUD();
+        }
+
+        document.getElementById("quizContinueBtn").addEventListener("click", () => {
+            document.getElementById("quizModal").classList.add("hidden");
+            gameState = "PLAYING";
+            sfx.setBgmDucking(false);
+
+            spawnParticles(activeMonument.x + 28, activeMonument.y + 40, "#10b981", 18);
+            addFloatingText(activeMonument.x + 28, activeMonument.y - 10, `Tugu #${solvedCount} Terbuka!`, "#34d399");
+
+            // Cek Eskalasi Kesulitan Otomatis Setiap 3 Soal (setelah soal ke-3, ke-6, dan ke-9)
+            if (solvedCount > 0 && solvedCount < TOTAL_MONUMENTS && solvedCount % 3 === 0) {
+                const targetTierIdx = Math.floor(solvedCount / 3);
+                if (targetTierIdx > currentTierIndex) {
+                    triggerTierEscalation(targetTierIdx);
+                }
+            }
+        });
+
+        // --- 11. KERUSAKAN & AKHIR PERMAINAN ---
+        function damagePlayer(reasonText = "-1 Nyawa!") {
+            if (player.invulnTimer > 0) return;
+
+            player.hp -= 1;
+            player.invulnTimer = 75;
+            player.vy = -7.5;
+            screenShake = 12;
+            sfx.playHurt();
+
+            spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#ef4444", 15);
+            addFloatingText(player.x + player.w / 2, player.y - 10, reasonText, "#f87171");
+            updateHUD();
+
+            if (player.hp <= 0) {
+                finishGame(false);
+            }
+        }
+
+        function finishGame(isVictory) {
+            gameState = isVictory ? "VICTORY" : "GAMEOVER";
+            sfx.stopBgm();
+            document.getElementById("touchControls").classList.add("hidden");
+
+            const endModal = document.getElementById("endModal");
+            const headerBg = document.getElementById("endHeaderBg");
+            const emojiEl = document.getElementById("endEmoji");
+            const titleEl = document.getElementById("endTitle");
+            const subEl = document.getElementById("endSubtitle");
+            const msgEl = document.getElementById("endMessage");
+
+            if (isVictory) {
+                score += player.hp * 100;
+                sfx.playQuizCorrect();
+                headerBg.className = "bg-gradient-to-r from-red-700 via-amber-600 to-emerald-700 p-6 text-white";
+                emojiEl.textContent = "🇮🇩";
+                titleEl.textContent = "MERDEKA! MISI SELESAI";
+                subEl.textContent = "Portal Kemerdekaan Indonesia Berhasil Dicapai";
+                msgEl.textContent = `Luar biasa! Kamu berhasil membuka ${solvedCount} dari ${TOTAL_MONUMENTS} Tugu Dokumen Sejarah dan menaklukkan tantangan hingga Tier ${maxTierReached}.`;
+            } else {
+                headerBg.className = "bg-gradient-to-r from-stone-800 via-red-900 to-stone-800 p-6 text-white";
+                emojiEl.textContent = "🛡️";
+                titleEl.textContent = "PERJUANGAN BELUM USAI";
+                subEl.textContent = "Energi Pahlawan Habis di Medan Perjuangan";
+                msgEl.textContent = "Jangan menyerah! Pahlawan sejati bangkit kembali untuk melanjutkan estafet sejarah bangsa.";
+            }
+
+            document.getElementById("finalScore").textContent = score.toLocaleString("id-ID");
+            document.getElementById("finalMonuments").textContent = `${solvedCount}/${TOTAL_MONUMENTS}`;
+            document.getElementById("finalTier").textContent = `Tier ${maxTierReached}`;
+
+            endModal.classList.remove("hidden");
+        }
+
+        // --- 12. LOOP PEMBARUAN LOGIKA FISIKA & ENTITAS ---
+        function rectsOverlap(a, b) {
+            return a.x < b.x + b.w &&
+                   a.x + a.w > b.x &&
+                   a.y < b.y + b.h &&
+                   a.y + a.h > b.y;
+        }
+
+        function updateGame() {
+            if (gameState !== "PLAYING") return;
+
+            frameCount++;
+            const tierCfg = TIER_CONFIGS[currentTierIndex];
+
+            if (screenShake > 0) screenShake *= 0.85;
+            if (player.shootCooldown > 0) player.shootCooldown--;
+            if (player.invulnTimer > 0) player.invulnTimer--;
+            if (player.comboReset > 0) player.comboReset--;
+            // Regenerasi energi pasif tipis
+            if (frameCount % 25 === 0 && player.energy < player.maxEnergy) {
+                player.energy = Math.min(player.maxEnergy, player.energy + 1);
+                updateHUD();
+            }
+
+            // 1. Update Platform Bergerak (Horizontal & Vertikal)
+            movingPlatforms.forEach(mp => {
+                const prevX = mp.x;
+                const prevY = mp.y;
+                const t = frameCount * 0.022 * mp.baseSpeed * tierCfg.platformSpeedMult + mp.phase;
+
+                if (mp.rangeX > 0) {
+                    mp.x = mp.startX + Math.sin(t) * mp.rangeX;
+                }
+                if (mp.rangeY > 0) {
+                    mp.y = mp.startY + Math.sin(t) * mp.rangeY;
+                }
+                mp.dx = mp.x - prevX;
+                mp.dy = mp.y - prevY;
+            });
+
+            // 2. Gerakan Horizontal Pahlawan (Menghormati momentum serangan kombo)
+            if (player.attackTimer <= 0) {
+                if (keys.left) {
+                    player.vx = -player.speed;
+                    player.facing = -1;
+                    player.animTimer += 0.22;
+                } else if (keys.right) {
+                    player.vx = player.speed;
+                    player.facing = 1;
+                    player.animTimer += 0.22;
+                } else {
+                    player.vx *= 0.72;
+                    if (Math.abs(player.vx) < 0.2) player.vx = 0;
+                }
+            } else {
+                player.vx *= 0.85;
+            }
+
+            // Ikut terbawa platform bergerak jika berdiri di atasnya
+            if (player.grounded && player.standingPlatform) {
+                player.x += player.standingPlatform.dx;
+                player.y += player.standingPlatform.dy;
+            }
+
+            player.x += player.vx;
+            if (player.x < 10) player.x = 10;
+
+            // 3. Gravitasi & Kolisi Vertikal Pahlawan
+            player.vy += GRAVITY;
+            player.y += player.vy;
+            player.grounded = false;
+            player.standingPlatform = null;
+
+            // Cek mendarat di atas platform statis
+            for (const plat of platforms) {
+                if (player.vy >= 0 &&
+                    player.x + player.w - 6 > plat.x &&
+                    player.x + 6 < plat.x + plat.w &&
+                    player.y + player.h >= plat.y &&
+                    player.y + player.h - player.vy <= plat.y + 18) {
+                    player.y = plat.y - player.h;
+                    player.vy = 0;
+                    player.grounded = true;
+                    player.jumpsLeft = 2;
+                }
+            }
+
+            // Cek mendarat di atas platform bergerak
+            for (const mp of movingPlatforms) {
+                if (player.vy >= 0 &&
+                    player.x + player.w - 6 > mp.x &&
+                    player.x + 6 < mp.x + mp.w &&
+                    player.y + player.h >= mp.y &&
+                    player.y + player.h - player.vy <= mp.y + 20) {
+                    player.y = mp.y - player.h;
+                    player.vy = 0;
+                    player.grounded = true;
+                    player.jumpsLeft = 2;
+                    player.standingPlatform = mp;
+                }
+            }
+
+            // Cek jatuh ke jurang sungai
+            if (player.y > GROUND_BASE_Y + 220) {
+                damagePlayer("Jatuh ke Jurang Sungai!");
+                player.x = Math.max(80, player.x - 160);
+                player.y = GROUND_BASE_Y - 160;
+                player.vy = 0;
+            }
+
+            // 4. Cek Jebakan Duri Besi (Spikes) & Hitbox Aktif Kombo Brawler
+            for (const sp of spikes) {
+                const hitbox = { x: sp.x + 6, y: sp.y + 4, w: sp.w - 12, h: sp.h - 4 };
+                if (rectsOverlap(player, hitbox)) {
+                    damagePlayer("Terkena Duri Besi!");
+                }
+            }
+
+            if (player.attackTimer > 0) {
+                player.attackTimer--;
+                if (player.attackType === "punch" || player.attackType === "kick") {
+                    const hitbox = getPlayerAttackBox();
+
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        const en = enemies[j];
+                        if (en.hp > 0 && !player.hitSet.has(en) && rectsOverlap(hitbox, en)) {
+                            player.hitSet.add(en);
+                            en.hp -= hitbox.damage;
+                            en.hurtTimer = 12;
+                            en.hitFlash = 10;
+                            en.vx = en.type === "dutch_boss" ? hitbox.knockX * 0.35 : hitbox.knockX;
+                            if (en.type !== "cannon" && en.type !== "drone" && en.type !== "dutch_boss") en.vy = hitbox.knockY;
+                            sfx.playHitEnemy();
+                            spawnParticles(en.x + en.w / 2, en.y + 20, player.attackType === "kick" ? "#c084fc" : "#ffd166", 10);
+                            addFloatingText(en.x + en.w / 2, en.y - 18, `-${hitbox.damage} ${hitbox.label}`, "#ef4444");
+
+                            if (en.hp <= 0) {
+                                const bonusScore = en.type === "dutch_boss" ? 600 : (en.type === "shield" || en.type === "cannon" ? 150 : 100);
+                                score += bonusScore;
+                                spawnCoinBurst(en.x + en.w / 2, en.y + 10, en.type === "dutch_boss" ? 10 : (en.type === "shield" ? 5 : 3), "coin");
+                                addFloatingText(en.x + en.w / 2, en.y - 36, en.type === "dutch_boss" ? "KOMANDAN KOLONIAL KALAH! +600" : "K.O!", "#fde047");
+                                enemies.splice(j, 1);
+                                updateHUD();
+                            }
+                        }
+                    }
+
+                    for (let k = destructibles.length - 1; k >= 0; k--) {
+                        const d = destructibles[k];
+                        if (d.hp > 0 && !player.hitSet.has(d) && rectsOverlap(hitbox, d)) {
+                            player.hitSet.add(d);
+                            damageDestructible(k);
+                        }
+                    }
+                }
+            }
+
+            // 5. Update Proyektil Anak Panah Energi Pahlawan
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const proj = projectiles[i];
+                proj.x += proj.vx;
+                proj.life--;
+
+                if (proj.life <= 0) {
+                    projectiles.splice(i, 1);
+                    continue;
+                }
+
+                // Cek tabrakan proyektil dengan peti/guci yang bisa dihancurkan
+                let hitSomething = false;
+                for (let k = destructibles.length - 1; k >= 0; k--) {
+                    if (rectsOverlap(proj, destructibles[k])) {
+                        damageDestructible(k);
+                        hitSomething = true;
+                        break;
+                    }
+                }
+
+                // Cek tabrakan proyektil dengan musuh
+                if (!hitSomething) {
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        const en = enemies[j];
+                        if (rectsOverlap(proj, en)) {
+                            hitSomething = true;
+                            const dmg = proj.damage || 20;
+                            en.hp -= dmg;
+                            en.hurtTimer = 10;
+                            en.hitFlash = 10;
+                            en.vx = Math.sign(proj.vx) * 4.5;
+                            sfx.playHitEnemy();
+                            spawnParticles(proj.x, proj.y, "#fbbf24", 10);
+                            addFloatingText(en.x + en.w / 2, en.y - 24, `-${dmg}`, "#ef4444");
+
+                            if (en.hp <= 0) {
+                                const bonusScore = en.type === "dutch_boss" ? 600 : (en.type === "shield" || en.type === "cannon" ? 150 : 100);
+                                score += bonusScore;
+                                spawnCoinBurst(en.x + en.w / 2, en.y + 10, en.type === "dutch_boss" ? 10 : (en.type === "shield" ? 5 : 3), "coin");
+                                addFloatingText(en.x + en.w / 2, en.y - 8, en.type === "dutch_boss" ? "+600 BOSS KOLONIAL KALAH!" : (en.type === "shield" ? "+150 Perisai Hancur!" : "+100 K.O!"), "#fde047");
+                                spawnParticles(en.x + en.w / 2, en.y + en.h / 2, "#ef4444", 16);
+                                enemies.splice(j, 1);
+                                updateHUD();
+                            } else {
+                                addFloatingText(en.x + en.w / 2, en.y - 8, `HP: ${en.hp}/${en.maxHp}`, "#fdba74");
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                if (hitSomething) {
+                    projectiles.splice(i, 1);
+                }
+            }
+
+            // 6. Update 4 Jenis Musuh Variatif & Boss Prajurit Belanda
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const en = enemies[i];
+                if (en.hitFlash > 0) en.hitFlash--;
+
+                if (en.type === "dutch_boss") {
+                    const dx = player.x - en.x;
+                    if (en.hurtTimer > 0) {
+                        en.hurtTimer--;
+                        en.vx *= 0.85;
+                    } else if (Math.abs(dx) < 550) {
+                        en.dir = Math.sign(dx) || -1;
+                        en.vx = Math.abs(dx) > 55 ? en.dir * en.baseVx : 0;
+                    } else {
+                        if (en.x <= en.minX) en.dir = 1;
+                        if (en.x + en.w >= en.maxX) en.dir = -1;
+                        en.vx = en.baseVx * en.dir;
+                    }
+
+                    en.x += en.vx;
+                    en.anim += 0.16;
+                    en.shootCooldown--;
+                    if (en.shootCooldown <= 0 && Math.abs(dx) < 620) {
+                        en.shootCooldown = 88;
+                        en.slashTimer = 14;
+                        enemyBullets.push({
+                            x: en.dir === -1 ? en.x - 10 : en.x + en.w,
+                            y: en.y + 28,
+                            w: 14,
+                            h: 10,
+                            vx: en.dir * 7.5,
+                            life: 140
+                        });
+                        spawnParticles(en.x + en.w / 2, en.y + 28, "#facc15", 8);
+                    }
+                    if (en.slashTimer > 0) en.slashTimer--;
+                } else if (en.type === "patrol" || en.type === "shield") {
+                    const dx = player.x - en.x;
+                    const dy = Math.abs(player.y - en.y);
+                    const speedMult = tierCfg.enemySpeedMult;
+
+                    if (en.hurtTimer > 0) {
+                        en.hurtTimer--;
+                        en.vx *= 0.85;
+                    } else if (Math.abs(dx) < 280 && dy < 75) {
+                        en.dir = Math.sign(dx) || 1;
+                        en.vx = Math.abs(dx) > 30 ? en.dir * en.baseVx * speedMult * 1.15 : 0;
+                    } else {
+                        if (en.x <= en.minX) {
+                            en.x = en.minX;
+                            en.dir = 1;
+                        } else if (en.x + en.w >= en.maxX) {
+                            en.x = en.maxX - en.w;
+                            en.dir = -1;
+                        }
+                        en.vx = en.baseVx * speedMult * en.dir;
+                    }
+                    en.x += en.vx;
+                    en.anim += 0.15;
+                } else if (en.type === "drone") {
+                    const speedMult = tierCfg.enemySpeedMult;
+                    en.x += en.baseVx * speedMult * en.dir;
+                    if (en.x <= en.minX) {
+                        en.x = en.minX;
+                        en.dir = 1;
+                    } else if (en.x + en.w >= en.maxX) {
+                        en.x = en.maxX - en.w;
+                        en.dir = -1;
+                    }
+                    en.y = en.baseY + Math.sin(frameCount * 0.045 * speedMult + en.phase) * en.ampY;
+                } else if (en.type === "cannon") {
+                    en.cooldown--;
+                    if (en.cooldown <= 0) {
+                        en.cooldown = Math.max(45, Math.round(en.baseInterval * tierCfg.cannonCooldownMult));
+                        // Tembakkan peluru meriam ke arah pahlawan jika dalam jarak jangkau
+                        if (Math.abs(player.x - en.x) < 950) {
+                            const shootDir = player.x < en.x ? -1 : 1;
+                            en.dir = shootDir;
+                            enemyBullets.push({
+                                x: shootDir === -1 ? en.x - 10 : en.x + en.w,
+                                y: en.y + 10,
+                                w: 14,
+                                h: 14,
+                                vx: shootDir * tierCfg.cannonBulletSpeed,
+                                life: 160
+                            });
+                            spawnParticles(en.x + en.w / 2, en.y + 14, "#f97316", 6);
+                        }
+                    }
+                }
+
+                // Cek interaksi Pahlawan dengan Musuh
+                if (rectsOverlap(player, en)) {
+                    const isStomping = player.vy > 0 && (player.y + player.h - player.vy) <= en.y + 16;
+
+                    if (isStomping) {
+                        if (en.type === "dutch_boss") {
+                            player.vy = -11.5;
+                            sfx.playShieldBlock();
+                            addFloatingText(en.x + en.w / 2, en.y - 18, "Boss Kolonial Tangguh! Serang dengan Skill!", "#fbbf24");
+                        } else if (en.type === "shield") {
+                            addFloatingText(en.x + en.w / 2, en.y - 16, "Kebal Injakan! Tembak Senjata!", "#fbbf24");
+                        } else if (en.type === "cannon") {
+                            // Meriam keras di bagian atas, pantulkan pemain tanpa merusak meriam
+                            player.vy = -9.5;
+                            sfx.playShieldBlock();
+                            addFloatingText(en.x + en.w / 2, en.y - 16, "Meriam Baja! Gunakan Cakra!", "#fdba74");
+                        } else {
+                            // Prajurit Patroli & Drone bisa diinjak
+                            player.vy = -10.5;
+                            sfx.playHitEnemy();
+                            score += 100;
+                            spawnCoinBurst(en.x + en.w / 2, en.y + 10, 3, "coin");
+                            spawnParticles(en.x + en.w / 2, en.y + en.h / 2, "#fbbf24", 12);
+                            addFloatingText(en.x + en.w / 2, en.y - 10, "+100 Injak!", "#fde047");
+                            enemies.splice(i, 1);
+                            updateHUD();
+                        }
+                    } else {
+                        damagePlayer("Terkena Serangan Musuh!");
+                    }
+                }
+            }
+
+            // 7. Update Peluru Meriam Musuh
+            for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                const eb = enemyBullets[i];
+                eb.x += eb.vx;
+                eb.life--;
+                if (eb.life <= 0) {
+                    enemyBullets.splice(i, 1);
+                    continue;
+                }
+                if (rectsOverlap(player, eb)) {
+                    enemyBullets.splice(i, 1);
+                    damagePlayer("Terkena Peluru Meriam!");
+                }
+            }
+
+            // 8. Update Item Koin Berfisika Pantul, Penyegar Energi & Apel Nyawa
+            pickups.forEach(pk => {
+                if (pk.collected) return;
+
+                if (pk.physics) {
+                    pk.vy += GRAVITY * 0.7;
+                    pk.x += pk.vx;
+                    pk.y += pk.vy;
+                    pk.vx *= 0.96;
+                    for (const plat of platforms) {
+                        if (pk.x > plat.x && pk.x < plat.x + plat.w && pk.y + 9 >= plat.y && pk.y <= plat.y + 14 && pk.vy > 0) {
+                            pk.y = plat.y - 9;
+                            pk.vy *= -0.38;
+                        }
+                    }
+                }
+
+                const box = { x: pk.x - 14, y: pk.y - 14, w: 28, h: 28 };
+                if (rectsOverlap(player, box)) {
+                    pk.collected = true;
+                    sfx.playPickup();
+                    if (pk.type === "coin") {
+                        score += 50;
+                        spawnParticles(pk.x, pk.y, "#facc15", 8);
+                        addFloatingText(pk.x, pk.y - 12, "+50 Koin 🪙", "#fde047");
+                    } else if (pk.type === "energy") {
+                        player.energy = Math.min(player.maxEnergy, player.energy + 45);
+                        score += 50;
+                        spawnParticles(pk.x, pk.y, "#38bdf8", 12);
+                        addFloatingText(pk.x, pk.y - 12, "+45 Energi Cakra ⚡", "#7dd3fc");
+                    } else if (pk.type === "heart") {
+                        if (player.hp < player.maxHp) {
+                            player.hp += 1;
+                            addFloatingText(pk.x, pk.y - 12, "+1 Nyawa Apel ❤️", "#fda4af");
+                        } else {
+                            score += 150;
+                            addFloatingText(pk.x, pk.y - 12, "Nyawa Penuh! +150", "#fde047");
+                        }
+                        spawnParticles(pk.x, pk.y, "#fb7185", 12);
+                    }
+                    updateHUD();
+                }
+            });
+
+            // 9. Cek Interaksi dengan 10 Tugu Dokumen Sejarah
+            for (const mon of monuments) {
+                if (!mon.solved && rectsOverlap(player, mon)) {
+                    // Jika Tugu ke-10, wajib kalahkan Boss Prajurit Belanda terlebih dahulu!
+                    if (mon.index === TOTAL_MONUMENTS - 1) {
+                        const bossAlive = enemies.some(e => e.type === "dutch_boss");
+                        if (bossAlive) {
+                            if (frameCount % 40 === 0) {
+                                addFloatingText(mon.x + 28, mon.y - 18, "Kalahkan Komandan Belanda dulu!", "#fca5a5");
+                            }
+                            continue;
+                        }
+                    }
+                    openMonumentQuiz(mon);
+                    return;
+                }
+            }
+
+            // 10. Cek Mencapai Portal Kemerdekaan di Akhir Perjalanan
+            const portalBox = { x: worldEndX - 25, y: GROUND_BASE_Y - 130, w: 60, h: 130 };
+            if (rectsOverlap(player, portalBox)) {
+                if (solvedCount < TOTAL_MONUMENTS) {
+                    // Ingatkan jika ada Tugu yang terlewati
+                    if (frameCount % 45 === 0) {
+                        addFloatingText(worldEndX, GROUND_BASE_Y - 145, `Buka semua 10 Tugu dulu! (${solvedCount}/10)`, "#fca5a5");
+                    }
+                } else {
+                    finishGame(true);
+                    return;
+                }
+            }
+
+            // 11. Update Partikel & Teks Melayang
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy;
+                ft.alpha -= 0.016;
+                if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // 12. Update Kamera Mengikuti Pahlawan
+            const targetCamX = player.x - (VIEW_W / getScaleFactor()) * 0.32;
+            cameraX += (Math.max(0, targetCamX) - cameraX) * 0.12;
+        }
+
+        // --- 13. RENDER VISUAL EPIS NUSANTARA DI KANVAS ---
+        function getScaleFactor() {
+            // Skala responsif agar tinggi arena selalu pas di layar ponsel maupun desktop
+            return Math.max(0.65, Math.min(1.25, VIEW_H / 640));
+        }
+
+        function drawBackground(scale) {
+            // Langit Senja Merah-Muda & Keemasan (Selaras Nuansa Dan The Man & Nusantara)
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+            const tierColors = [
+                ["#f472b6", "#fda4af", "#fef08a"], // Tier 1: Senja Merah Muda & Emas Cerah (Dan The Man vibe)
+                ["#e11d48", "#fb7185", "#fde047"], // Tier 2: Lembayung Perjuangan
+                ["#be123c", "#f97316", "#facc15"], // Tier 3: Bara Semangat
+                ["#881337", "#dc2626", "#eab308"]  // Tier 4: Puncak Kemerdekaan
+            ];
+            const palette = tierColors[currentTierIndex];
+            skyGrad.addColorStop(0, palette[0]);
+            skyGrad.addColorStop(0.55, palette[1]);
+            skyGrad.addColorStop(1, palette[2]);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+            // Siluet Pegunungan Berlapis di Kejauhan
+            ctx.fillStyle = "rgba(159, 18, 57, 0.22)";
+            for (let i = -1; i < 8; i++) {
+                const mx = i * 440 - ((cameraX * 0.12) % 440);
+                ctx.beginPath();
+                ctx.moveTo(mx, VIEW_H);
+                ctx.lineTo(mx + 220, VIEW_H * 0.36);
+                ctx.lineTo(mx + 440, VIEW_H);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Siluet Pohon Cemara & Hutan Tropis Lapisan Tengah (Gaya Latar Dan The Man)
+            ctx.fillStyle = "rgba(136, 19, 55, 0.34)";
+            for (let i = -1; i < 16; i++) {
+                const tx = i * 160 - ((cameraX * 0.25) % 160);
+                ctx.beginPath();
+                ctx.moveTo(tx, VIEW_H);
+                ctx.lineTo(tx + 75, VIEW_H * 0.42);
+                ctx.lineTo(tx + 150, VIEW_H);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Pepohonan Cemara Hijau Rimbun Ber-outline Tebal di Latar Dekat
+            for (let i = -1; i < 12; i++) {
+                const fx = i * 240 - ((cameraX * 0.45) % 240);
+                // Batang pohon
+                ctx.fillStyle = "#5c3a21";
+                ctx.fillRect(fx + 66, VIEW_H * 0.48, 22, VIEW_H * 0.52);
+
+                // Daun cemara bertingkat hijau segar
+                ctx.fillStyle = "#3f7d32";
+                ctx.strokeStyle = "#1c1917";
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(fx + 10, VIEW_H * 0.78);
+                ctx.lineTo(fx + 77, VIEW_H * 0.18);
+                ctx.lineTo(fx + 144, VIEW_H * 0.78);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Sungai Biru Jernih di Bagian Bawah Arena (Terlihat di celah-celah dermaga)
+            const waterY = GROUND_BASE_Y * scale + 28;
+            if (waterY < VIEW_H) {
+                ctx.fillStyle = "#38bdf8";
+                ctx.fillRect(0, waterY, VIEW_W, VIEW_H - waterY);
+                ctx.fillStyle = "#7dd3fc";
+                ctx.fillRect(0, waterY, VIEW_W, 8);
+            }
+        }
+
+        function drawPlayerHero() {
+            const charCfg = CHARACTER_PRESETS[selectedCharId] || CHARACTER_PRESETS.bima;
+            ctx.save();
+            if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 4) % 2 === 0) {
+                ctx.globalAlpha = 0.45;
+            }
+
+            const cx = player.x + player.w / 2;
+            const cy = player.y + player.h / 2;
+            ctx.translate(cx, cy);
+            ctx.scale(player.facing, 1);
+
+            const walkSwing = player.grounded ? Math.sin(player.animTimer) * 5 : 4;
+            const isAttacking = player.attackTimer > 0;
+            const isPunching = isAttacking && player.attackType === "punch";
+            const isKicking = isAttacking && player.attackType === "kick";
+            const isShootingArrow = isAttacking && player.attackType === "arrow";
+
+            // Bayangan kontak pahlawan di lantai (Grafik HD 2x)
+            ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+            ctx.beginPath();
+            ctx.ellipse(0, 26, 15, 4.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = "#18181b";
+            ctx.lineJoin = "round";
+
+            // Pita Ikat Kepala / Selendang Berkibar di Belakang
+            const ribbonWave = Math.sin(frameCount * 0.28) * 4;
+            ctx.fillStyle = selectedCharId === "srikandi" ? "#facc15" : "#ef4444";
+            ctx.beginPath();
+            ctx.moveTo(-10, -18);
+            ctx.lineTo(-28, -14 + ribbonWave);
+            ctx.lineTo(-24, -8 + ribbonWave);
+            ctx.lineTo(-10, -13);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.moveTo(-10, -13);
+            ctx.lineTo(-26, -6 - ribbonWave);
+            ctx.lineTo(-22, -1 - ribbonWave);
+            ctx.lineTo(-10, -9);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Kaki & Sepatu Pejuang (Animasi Khusus Skill Menendang!)
+            if (isKicking) {
+                ctx.fillStyle = "#1e293b";
+                ctx.fillRect(-8, 12, 8, 14);
+                ctx.strokeRect(-8, 12, 8, 14);
+                ctx.fillRect(4, 3, 25, 10);
+                ctx.strokeRect(4, 3, 25, 10);
+                ctx.strokeStyle = "#e879f9";
+                ctx.lineWidth = 3.8;
+                ctx.beginPath();
+                ctx.arc(20, 6, 22, -0.8, 0.9);
+                ctx.stroke();
+                ctx.strokeStyle = "#18181b";
+                ctx.lineWidth = 2.6;
+            } else {
+                ctx.fillStyle = "#1e293b";
+                ctx.fillRect(-10 - walkSwing * 0.5, 12, 8, 14);
+                ctx.strokeRect(-10 - walkSwing * 0.5, 12, 8, 14);
+                ctx.fillRect(2 + walkSwing * 0.5, 12, 8, 14);
+                ctx.strokeRect(2 + walkSwing * 0.5, 12, 8, 14);
+            }
+
+            // Badan Seragam Pejuang Nusantara sesuai Karakter Pilihan
+            ctx.fillStyle = charCfg.tunicMain;
+            ctx.beginPath();
+            ctx.roundRect(-12, -2, 24, 17, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            // Sorotan Cahaya Rim-Light pada Bahu
+            ctx.fillStyle = "rgba(255,255,255,0.22)";
+            ctx.fillRect(-10, 0, 20, 4);
+
+            // Sabuk Emas Garuda
+            ctx.fillStyle = charCfg.tunicTrim;
+            ctx.fillRect(-12, 10, 24, 4);
+            ctx.strokeRect(-12, 10, 24, 4);
+
+            // Kepala Kotak-Membulat Chibi HD
+            ctx.fillStyle = "#fed7aa";
+            ctx.beginPath();
+            ctx.roundRect(-13, -25, 26, 23, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            // Penutup Kepala Unik Tiap Karakter
+            if (charCfg.headgear === "blangkon") {
+                // Blangkon Batik Jawa
+                ctx.fillStyle = "#78350f";
+                ctx.beginPath();
+                ctx.roundRect(-14, -29, 28, 12, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = "#fbbf24";
+                ctx.fillRect(-12, -21, 24, 3);
+            } else if (charCfg.headgear === "sanggul") {
+                // Sanggul & Mahkota Emas Srikandi
+                ctx.fillStyle = "#18181b";
+                ctx.beginPath();
+                ctx.arc(-13, -24, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillRect(-13, -27, 26, 7);
+                ctx.fillStyle = "#facc15";
+                ctx.fillRect(-13, -21, 26, 4);
+                ctx.strokeRect(-13, -21, 26, 4);
+            } else {
+                // Ikat Kepala Merah-Putih Bima + Rambut Jabrik Menyala
+                ctx.fillStyle = "#ef4444";
+                ctx.fillRect(-13, -20, 26, 4);
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(-13, -16, 26, 3);
+                ctx.strokeRect(-13, -20, 26, 7);
+
+                ctx.fillStyle = charCfg.hairColor;
+                ctx.beginPath();
+                ctx.moveTo(-14, -20);
+                ctx.lineTo(-10, -33);
+                ctx.lineTo(-3, -25);
+                ctx.lineTo(3, -35);
+                ctx.lineTo(9, -25);
+                ctx.lineTo(15, -31);
+                ctx.lineTo(14, -20);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Mata Ekspresif Kartun
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(2, -13, 5, 7);
+            ctx.fillRect(9, -13, 5, 7);
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(4, -11, 2.5, 4);
+            ctx.fillRect(11, -11, 2.5, 4);
+
+            // Tangan & Tinju / Busur Panah Nusantara sesuai Skill Aktif
+            if (isShootingArrow) {
+                ctx.strokeStyle = "#f59e0b";
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.arc(12, 2, 16, -Math.PI * 0.45, Math.PI * 0.45);
+                ctx.stroke();
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(12, -14);
+                ctx.lineTo(6, 2);
+                ctx.lineTo(12, 18);
+                ctx.stroke();
+                ctx.strokeStyle = "#18181b";
+                ctx.lineWidth = 2.6;
+            } else {
+                ctx.fillStyle = "#fed7aa";
+                ctx.beginPath();
+                const punchOffset = isPunching ? (player.combo === 3 ? 25 : 21) : 10;
+                const punchRadius = (isPunching && player.combo === 3) ? 7.5 : 5.5;
+                ctx.arc(punchOffset, 5, punchRadius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                if (isPunching) {
+                    ctx.strokeStyle = player.combo === 3 ? "#facc15" : "#ffffff";
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(punchOffset + 3, 5, 12, -0.65, 0.65);
+                    ctx.stroke();
+                    ctx.strokeStyle = "#18181b";
+                    ctx.lineWidth = 2.6;
+                }
+            }
+
+            ctx.restore();
+        }
+
+        function drawWorld() {
+            const scale = getScaleFactor();
+            drawBackground(scale);
+
+            ctx.save();
+            if (screenShake > 0.5) {
+                ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+            }
+            ctx.scale(scale, scale);
+            ctx.translate(-cameraX, 0);
+
+            // 1. Gambar Platform Tebing Batu, Dermaga Kayu & Panggung Bertingkat (Gaya Dan The Man)
+            platforms.forEach(plat => {
+                if (plat.x + plat.w < cameraX - 100 || plat.x > cameraX + VIEW_W / scale + 100) return;
+
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = "#1c1917";
+
+                if (plat.type === "cliff") {
+                    // Tebing batu bulat bertumpuk dengan rumput hijau tebal di atas
+                    ctx.fillStyle = "#78350f";
+                    ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+
+                    // Tekstur batu-batu bulat ber-outline
+                    ctx.fillStyle = "#a16207";
+                    for (let by = plat.y + 18; by < plat.y + 140; by += 26) {
+                        for (let bx = plat.x + 12; bx < plat.x + plat.w - 20; bx += 34) {
+                            ctx.beginPath();
+                            ctx.roundRect(bx + ((by / 26) % 2) * 10, by, 28, 20, 7);
+                            ctx.fill();
+                            ctx.stroke();
+                        }
+                    }
+
+                    // Rumput hijau cerah bergelombang di atas tebing
+                    ctx.fillStyle = "#22c55e";
+                    ctx.fillRect(plat.x, plat.y, plat.w, 14);
+                    ctx.strokeRect(plat.x, plat.y, plat.w, 14);
+                } else if (plat.type === "dock") {
+                    // Tiang-tiang penyangga kayu dermaga masuk ke sungai
+                    ctx.fillStyle = "#7c2d12";
+                    for (let px = plat.x + 36; px < plat.x + plat.w - 20; px += 110) {
+                        ctx.fillRect(px, plat.y + 14, 18, 160);
+                        ctx.strokeRect(px, plat.y + 14, 18, 160);
+                    }
+                    // Papan lantai dermaga kayu ber-outline
+                    ctx.fillStyle = "#d97706";
+                    ctx.fillRect(plat.x, plat.y, plat.w, 16);
+                    ctx.strokeRect(plat.x, plat.y, plat.w, 16);
+                    for (let plankX = plat.x + 24; plankX < plat.x + plat.w; plankX += 24) {
+                        ctx.beginPath();
+                        ctx.moveTo(plankX, plat.y);
+                        ctx.lineTo(plankX, plat.y + 16);
+                        ctx.stroke();
+                    }
+                } else {
+                    // Menara Panggung Kayu Bertingkat dengan Tiang & Palang Silang
+                    ctx.strokeStyle = "#451a03";
+                    ctx.lineWidth = 5;
+                    ctx.strokeRect(plat.x + 14, plat.y + 12, plat.w - 28, GROUND_BASE_Y - plat.y - 12);
+                    ctx.beginPath();
+                    ctx.moveTo(plat.x + 14, plat.y + 12);
+                    ctx.lineTo(plat.x + plat.w - 14, GROUND_BASE_Y);
+                    ctx.moveTo(plat.x + plat.w - 14, plat.y + 12);
+                    ctx.lineTo(plat.x + 14, GROUND_BASE_Y);
+                    ctx.stroke();
+
+                    // Lantai panggung kayu atas
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeStyle = "#1c1917";
+                    ctx.fillStyle = "#b45309";
+                    ctx.beginPath();
+                    ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 5);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            });
+
+            // 1B. Gambar Peti Kayu (2 HP) & Guci Tanah Liat yang Bisa Dihancurkan
+            destructibles.forEach(d => {
+                ctx.save();
+                ctx.lineWidth = 2.4;
+                ctx.strokeStyle = "#1c1917";
+                if (d.kind === "crate") {
+                    ctx.fillStyle = d.hp === 1 ? "#b45309" : "#d97706";
+                    ctx.fillRect(d.x, d.y, d.w, d.h);
+                    ctx.strokeRect(d.x, d.y, d.w, d.h);
+                    ctx.strokeRect(d.x + 4, d.y + 4, d.w - 8, d.h - 8);
+                    ctx.beginPath();
+                    ctx.moveTo(d.x + 4, d.y + 4);
+                    ctx.lineTo(d.x + d.w - 4, d.y + d.h - 4);
+                    ctx.stroke();
+                } else {
+                    // Guci Tanah Liat Bergaris (Persis Guci di Gambar Referensi)
+                    ctx.fillStyle = "#9a3412";
+                    ctx.beginPath();
+                    ctx.ellipse(d.x + d.w / 2, d.y + d.h * 0.56, d.w * 0.48, d.h * 0.44, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Leher & bibir guci
+                    ctx.fillStyle = "#c2410c";
+                    ctx.fillRect(d.x + 6, d.y, d.w - 12, 7);
+                    ctx.strokeRect(d.x + 6, d.y, d.w - 12, 7);
+                }
+                ctx.restore();
+            });
+
+            // 2. Gambar Platform Bergerak (Horizontal & Vertikal)
+            movingPlatforms.forEach(mp => {
+                ctx.save();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = "#1c1917";
+                ctx.fillStyle = "#f59e0b";
+                ctx.beginPath();
+                ctx.roundRect(mp.x, mp.y, mp.w, mp.h, 6);
+                ctx.fill();
+                ctx.stroke();
+
+                // Garis mekanik roda di tengah platform bergerak
+                ctx.fillStyle = "#78350f";
+                ctx.fillRect(mp.x + 12, mp.y + 6, mp.w - 24, 6);
+                ctx.restore();
+            });
+
+            // 3. Gambar Jebakan Duri Besi (Spikes)
+            spikes.forEach(sp => {
+                ctx.save();
+                ctx.fillStyle = "#cbd5e1";
+                ctx.strokeStyle = "#18181b";
+                ctx.lineWidth = 2;
+                const spikeCount = 3;
+                const singleW = sp.w / spikeCount;
+                for (let k = 0; k < spikeCount; k++) {
+                    const sx = sp.x + k * singleW;
+                    ctx.beginPath();
+                    ctx.moveTo(sx, sp.y + sp.h);
+                    ctx.lineTo(sx + singleW / 2, sp.y);
+                    ctx.lineTo(sx + singleW, sp.y + sp.h);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.restore();
+            });
+
+            // 4. Gambar 10 Tugu Dokumen Sejarah
+            monuments.forEach(mon => {
+                ctx.save();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = "#1c1917";
+
+                // Badan Tugu Batu
+                ctx.fillStyle = mon.solved ? "#059669" : "#d97706";
+                ctx.beginPath();
+                ctx.roundRect(mon.x + 8, mon.y + 18, mon.w - 16, mon.h - 18, 6);
+                ctx.fill();
+                ctx.stroke();
+
+                // Puncak Tugu Emas
+                ctx.fillStyle = mon.solved ? "#34d399" : "#fbbf24";
+                ctx.beginPath();
+                ctx.moveTo(mon.x + 4, mon.y + 18);
+                ctx.lineTo(mon.x + mon.w / 2, mon.y);
+                ctx.lineTo(mon.x + mon.w - 4, mon.y + 18);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Ikon Gulungan Sejarah & Nomor Tugu
+                ctx.font = "18px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(mon.solved ? "✅" : "📜", mon.x + mon.w / 2, mon.y + 46);
+
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 11px 'Plus Jakarta Sans', sans-serif";
+                ctx.fillText(`#${mon.index + 1}`, mon.x + mon.w / 2, mon.y + 68);
+                ctx.restore();
+            });
+
+            // 5. Gambar Gerbang Portal Kemerdekaan di Akhir Perjalanan
+            ctx.save();
+            const portalGlow = 0.6 + Math.sin(frameCount * 0.1) * 0.25;
+            ctx.fillStyle = `rgba(239, 68, 68, ${portalGlow})`;
+            ctx.beginPath();
+            ctx.ellipse(worldEndX + 5, GROUND_BASE_Y - 65, 34, 65, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#facc15";
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            ctx.font = "28px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("🇮🇩", worldEndX + 5, GROUND_BASE_Y - 62);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "extrabold 12px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("PORTAL MERDEKA", worldEndX + 5, GROUND_BASE_Y - 138);
+            ctx.restore();
+
+            // 6. Gambar Item Koin Emas, Penyegar Energi & Apel Nyawa
+            pickups.forEach(pk => {
+                if (pk.collected) return;
+                const bobY = pk.physics ? pk.y : pk.y + Math.sin(frameCount * 0.09 + pk.bobOffset) * 5;
+                ctx.save();
+                if (pk.type === "coin") {
+                    // Koin Emas Ber-outline (Gaya Dan The Man)
+                    ctx.fillStyle = "#facc15";
+                    ctx.strokeStyle = "#1c1917";
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.arc(pk.x, bobY, 11, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = "#b45309";
+                    ctx.font = "bold 11px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("1", pk.x, bobY + 1);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(pk.x, bobY, 15, 0, Math.PI * 2);
+                    ctx.fillStyle = pk.type === "energy" ? "rgba(56, 189, 248, 0.32)" : "rgba(244, 63, 94, 0.32)";
+                    ctx.fill();
+
+                    ctx.font = "20px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(pk.type === "energy" ? "⚡" : "🍎", pk.x, bobY);
+                }
+                ctx.restore();
+            });
+
+            // 7. Gambar 4 Jenis Musuh Variatif (Gaya Karakter Chibi Kartun Ber-Outline Tebal + HP Bar)
+            enemies.forEach(en => {
+                ctx.save();
+                ctx.lineWidth = 2.4;
+                ctx.strokeStyle = "#18181b";
+                if (en.hitFlash > 0) {
+                    ctx.filter = "brightness(2.2)";
+                }
+
+                // HP Bar mini di atas musuh saat terluka
+                if (en.hp < en.maxHp) {
+                    ctx.fillStyle = "#18181b";
+                    ctx.fillRect(en.x, en.y - 10, en.w, 5);
+                    ctx.fillStyle = "#ef4444";
+                    ctx.fillRect(en.x + 1, en.y - 9, Math.max(0, ((en.w - 2) * en.hp) / en.maxHp), 3);
+                }
+
+                if (en.type === "patrol") {
+                    // Prajurit Patroli Berseragam Hitam & Pentungan (Gaya Penjaga Dan The Man)
+                    ctx.fillStyle = "#27272a";
+                    ctx.beginPath();
+                    ctx.roundRect(en.x + 5, en.y + 22, en.w - 10, en.h - 22, 4);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Kepala Kotak Chibi + Rambut Cepak
+                    ctx.fillStyle = "#fed7aa";
+                    ctx.beginPath();
+                    ctx.roundRect(en.x + 6, en.y + 4, en.w - 12, 20, 4);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = "#18181b";
+                    ctx.fillRect(en.x + 6, en.y + 2, en.w - 12, 6);
+
+                    // Mata Kartun
+                    ctx.fillStyle = "#ffffff";
+                    const eyeOffset = en.dir === 1 ? 16 : 9;
+                    ctx.fillRect(en.x + eyeOffset, en.y + 11, 4, 5);
+                    ctx.fillRect(en.x + eyeOffset + 6, en.y + 11, 4, 5);
+                    ctx.fillStyle = "#000000";
+                    ctx.fillRect(en.x + eyeOffset + 1, en.y + 12, 2, 3);
+                    ctx.fillRect(en.x + eyeOffset + 7, en.y + 12, 2, 3);
+
+                    // Pentungan Penjaga
+                    ctx.fillStyle = "#52525b";
+                    const batonX = en.dir === 1 ? en.x + en.w - 4 : en.x - 4;
+                    ctx.fillRect(batonX, en.y + 14, 6, 18);
+                    ctx.strokeRect(batonX, en.y + 14, 6, 18);
+                } else if (en.type === "drone") {
+                    // Drone Pengintai Udara
+                    ctx.fillStyle = "#334155";
+                    ctx.beginPath();
+                    ctx.ellipse(en.x + en.w / 2, en.y + en.h / 2, en.w / 2, en.h / 2.4, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Baling-baling atas
+                    ctx.fillStyle = "#cbd5e1";
+                    const bladeW = 16 + Math.sin(frameCount * 0.8) * 14;
+                    ctx.fillRect(en.x + en.w / 2 - bladeW, en.y - 4, bladeW * 2, 4);
+                    ctx.strokeRect(en.x + en.w / 2 - bladeW, en.y - 4, bladeW * 2, 4);
+                    // Lensa merah menyala
+                    ctx.fillStyle = "#ef4444";
+                    ctx.beginPath();
+                    ctx.arc(en.x + en.w / 2, en.y + en.h / 2, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (en.type === "shield") {
+                    // Pasukan Anti Huru-Hara Helm Visor + Jambul & Perisai (Persis Karakter Bertopeng di Gambar!)
+                    ctx.fillStyle = "#18181b";
+                    ctx.beginPath();
+                    ctx.roundRect(en.x + 6, en.y + 24, en.w - 12, en.h - 24, 5);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Helm Hitam Bulat + Jambul Merah/Oranye di Puncak
+                    ctx.fillStyle = "#27272a";
+                    ctx.beginPath();
+                    ctx.arc(en.x + en.w / 2, en.y + 15, 14, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = "#f97316";
+                    ctx.beginPath();
+                    ctx.ellipse(en.x + en.w / 2, en.y + 1, 7, 5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Visor Kaca Putih Transparan di Wajah
+                    ctx.fillStyle = "#f8fafc";
+                    ctx.fillRect(en.x + 10, en.y + 10, en.w - 20, 11);
+                    ctx.strokeRect(en.x + 10, en.y + 10, en.w - 20, 11);
+
+                    // Perisai Besar di Depan
+                    ctx.fillStyle = en.hp > en.maxHp * 0.5 ? "#3b82f6" : "#f97316";
+                    const shieldX = en.dir === 1 ? en.x + en.w - 10 : en.x - 2;
+                    ctx.beginPath();
+                    ctx.roundRect(shieldX, en.y + 14, 12, 34, 4);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (en.type === "cannon") {
+                    // Meriam Penjaga
+                    ctx.fillStyle = "#1c1917";
+                    ctx.beginPath();
+                    ctx.roundRect(en.x + 4, en.y + 18, en.w - 8, 24, 6);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Laras Meriam
+                    ctx.fillStyle = "#44403c";
+                    const barrelX = en.dir === -1 ? en.x - 8 : en.x + 14;
+                    ctx.fillRect(barrelX, en.y + 8, 42, 16);
+                    ctx.strokeRect(barrelX, en.y + 8, 42, 16);
+                } else if (en.type === "dutch_boss") {
+                    // BOSS KOMANDAN PRAJURIT BELANDA (KAPITEIN VAN DER BERG)
+                    // Bayangan kaki boss
+                    ctx.fillStyle = "rgba(0,0,0,0.35)";
+                    ctx.beginPath();
+                    ctx.ellipse(en.x + en.w / 2, en.y + en.h, 26, 6, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Sepatu bot hitam kolonial
+                    ctx.fillStyle = "#09090b";
+                    ctx.fillRect(en.x + 10, en.y + 56, 12, 22);
+                    ctx.strokeRect(en.x + 10, en.y + 56, 12, 22);
+                    ctx.fillRect(en.x + 32, en.y + 56, 12, 22);
+                    ctx.strokeRect(en.x + 32, en.y + 56, 12, 22);
+
+                    // Seragam Biru Tua Komandan KNIL / Kolonial dengan Kancing Emas
+                    ctx.fillStyle = "#1e3a8a";
+                    ctx.beginPath();
+                    ctx.roundRect(en.x + 8, en.y + 30, en.w - 16, 30, 6);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Selempang Merah & Kancing Emas
+                    ctx.fillStyle = "#dc2626";
+                    ctx.fillRect(en.x + 12, en.y + 32, 8, 26);
+                    ctx.fillStyle = "#facc15";
+                    ctx.fillRect(en.x + 25, en.y + 36, 5, 5);
+                    ctx.fillRect(en.x + 25, en.y + 46, 5, 5);
+
+                    // Kepala & Kumis Tebal Komandan
+                    ctx.fillStyle = "#fed7aa";
+                    ctx.beginPath();
+                    ctx.roundRect(en.x + 12, en.y + 10, en.w - 24, 22, 5);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Kumis Melintang Khas Komandan Kolonial
+                    ctx.fillStyle = "#78350f";
+                    ctx.fillRect(en.x + 16, en.y + 24, en.w - 32, 4);
+
+                    // Topi Steek / Bicorne Kolonial Belanda dengan Lambang Emas
+                    ctx.fillStyle = "#172554";
+                    ctx.beginPath();
+                    ctx.moveTo(en.x + 2, en.y + 13);
+                    ctx.lineTo(en.x + en.w / 2, en.y - 6);
+                    ctx.lineTo(en.x + en.w - 2, en.y + 13);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = "#facc15";
+                    ctx.beginPath();
+                    ctx.arc(en.x + en.w / 2, en.y + 6, 4, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Senapan Musket / Pedang Komandan
+                    ctx.fillStyle = "#713f12";
+                    const gunX = en.dir === -1 ? en.x - 16 : en.x + en.w - 16;
+                    ctx.fillRect(gunX, en.y + 36, 32, 7);
+                    ctx.strokeRect(gunX, en.y + 36, 32, 7);
+
+                    // Label & Bar HP Boss Raksasa di Atas Kepala
+                    ctx.fillStyle = "#18181b";
+                    ctx.fillRect(en.x - 32, en.y - 26, en.w + 64, 10);
+                    ctx.fillStyle = "#ef4444";
+                    ctx.fillRect(en.x - 30, en.y - 24, Math.max(0, ((en.w + 60) * en.hp) / en.maxHp), 6);
+                    ctx.fillStyle = "#fde047";
+                    ctx.font = "extrabold 11px 'Plus Jakarta Sans', sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText("⚔️ BOSS KOMANDAN BELANDA", en.x + en.w / 2, en.y - 32);
+                }
+
+                ctx.restore();
+            });
+
+            // 8. Gambar Peluru Meriam Musuh
+            enemyBullets.forEach(eb => {
+                ctx.fillStyle = "#1c1917";
+                ctx.beginPath();
+                ctx.arc(eb.x + eb.w / 2, eb.y + eb.h / 2, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#ef4444";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+
+            // 9. Gambar Proyektil Anak Panah Energi Merah-Putih Pahlawan
+            projectiles.forEach(proj => {
+                ctx.save();
+                ctx.translate(proj.x + proj.w / 2, proj.y + proj.h / 2);
+                ctx.scale(proj.dir || 1, 1);
+
+                // Jejak cahaya aura panah
+                ctx.fillStyle = "rgba(251, 191, 36, 0.35)";
+                ctx.fillRect(-18, -5, 36, 10);
+
+                // Bulu ekor panah Merah-Putih
+                ctx.fillStyle = "#ef4444";
+                ctx.beginPath();
+                ctx.moveTo(-16, 0);
+                ctx.lineTo(-22, -5);
+                ctx.lineTo(-14, -5);
+                ctx.lineTo(-10, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.moveTo(-16, 0);
+                ctx.lineTo(-22, 5);
+                ctx.lineTo(-14, 5);
+                ctx.lineTo(-10, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                // Batang anak panah bambu emas
+                ctx.fillStyle = "#f59e0b";
+                ctx.fillRect(-14, -2, 26, 4);
+
+                // Mata anak panah tajam berkilau
+                ctx.fillStyle = "#ffffff";
+                ctx.strokeStyle = "#18181b";
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(18, 0);
+                ctx.lineTo(10, -5);
+                ctx.lineTo(10, 5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.restore();
+            });
+
+            // 10. Gambar Karakter Pahlawan
+            drawPlayerHero();
+
+            // 11. Gambar Partikel & Teks Melayang
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = "extrabold 14px 'Plus Jakarta Sans', sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#000000";
+                ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        // --- 14. LOOP UTAMA ANIMASI (60 FPS) ---
+        function mainLoop() {
+            updateGame();
+            drawWorld();
+            requestAnimationFrame(mainLoop);
+        }
+
+        // --- 15. PENANGANAN INPUT KEYBOARD & TOMBOL SENTUH ---
+        function triggerJump() {
+            if (gameState !== "PLAYING") return;
+            if (player.jumpsLeft > 0) {
+                player.vy = player.jumpForce;
+                player.grounded = false;
+                player.jumpsLeft--;
+                sfx.playJump();
+                spawnParticles(player.x + player.w / 2, player.y + player.h, "#fde047", 6);
+            }
+        }
+
+        window.addEventListener("keydown", (e) => {
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+            if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+            if ((e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") && !keys.up) {
+                keys.up = true;
+                triggerJump();
+            }
+            if (!e.repeat && (e.code === "KeyJ" || e.code === "KeyZ")) {
+                if (gameState === "PLAYING") skillPunch();
+            }
+            if (!e.repeat && (e.code === "KeyK" || e.code === "KeyX")) {
+                if (gameState === "PLAYING") skillKick();
+            }
+            if (!e.repeat && (e.code === "KeyL" || e.code === "KeyF" || e.code === "Enter")) {
+                if (gameState === "PLAYING") skillShootArrow();
+            }
+            if (!e.repeat && e.code === "KeyR") {
+                if (gameState === "PLAYING" || gameState === "GAMEOVER" || gameState === "VICTORY") {
+                    startNewSession();
+                }
+            }
+        });
+
+        window.addEventListener("keyup", (e) => {
+            if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+            if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+            if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") keys.up = false;
+        });
+
+        // Helper binding tombol sentuh & klik mouse agar responsif tanpa delay
+        function bindHoldButton(btnId, onDown, onUp) {
+            const el = document.getElementById(btnId);
+            const press = (e) => {
+                e.preventDefault();
+                el.classList.add("pressed");
+                onDown();
+            };
+            const release = (e) => {
+                e.preventDefault();
+                el.classList.remove("pressed");
+                onUp();
+            };
+            el.addEventListener("touchstart", press, { passive: false });
+            el.addEventListener("touchend", release, { passive: false });
+            el.addEventListener("touchcancel", release, { passive: false });
+            el.addEventListener("mousedown", press);
+            el.addEventListener("mouseup", release);
+            el.addEventListener("mouseleave", release);
+        }
+
+        function bindTapButton(btnId, onTap) {
+            const el = document.getElementById(btnId);
+            const tap = (e) => {
+                e.preventDefault();
+                el.classList.add("pressed");
+                onTap();
+                setTimeout(() => el.classList.remove("pressed"), 120);
+            };
+            el.addEventListener("touchstart", tap, { passive: false });
+            el.addEventListener("mousedown", tap);
+        }
+
+        bindHoldButton("btnLeft", () => { keys.left = true; }, () => { keys.left = false; });
+        bindHoldButton("btnRight", () => { keys.right = true; }, () => { keys.right = false; });
+        bindTapButton("btnJump", triggerJump);
+        bindTapButton("btnPunch", skillPunch);
+        bindTapButton("btnKick", skillKick);
+        bindTapButton("btnArrow", skillShootArrow);
+
+        // Tombol Pilihan Karakter di Menu Awal
+        document.querySelectorAll(".char-card").forEach(card => {
+            card.addEventListener("click", () => {
+                selectedCharId = card.dataset.char;
+                document.querySelectorAll(".char-card").forEach(c => {
+                    c.classList.remove("border-red-600", "bg-red-50", "border-amber-500", "bg-amber-50", "border-emerald-600", "bg-emerald-50", "shadow-sm");
+                    c.classList.add("border-stone-200", "bg-white");
+                });
+                card.classList.remove("border-stone-200", "bg-white");
+                if (selectedCharId === "bima") {
+                    card.classList.add("border-red-600", "bg-red-50", "shadow-sm");
+                } else if (selectedCharId === "srikandi") {
+                    card.classList.add("border-amber-500", "bg-amber-50", "shadow-sm");
+                } else {
+                    card.classList.add("border-emerald-600", "bg-emerald-50", "shadow-sm");
+                }
+            });
+        });
+
+        // Tombol UI Menu & Audio
+        document.getElementById("startGameBtn").addEventListener("click", startNewSession);
+        document.getElementById("restartGameBtn").addEventListener("click", startNewSession);
+
+        document.getElementById("soundToggleBtn").addEventListener("click", () => {
+            sfx.enabled = !sfx.enabled;
+            document.getElementById("soundToggleBtn").textContent = sfx.enabled ? "🔊" : "🔇";
+            if (sfx.enabled && (gameState === "PLAYING" || gameState === "QUIZ")) {
+                sfx.startBgm();
+            } else {
+                sfx.stopBgm();
+            }
+        });
+
+        // Mulai render latar belakang saat halaman dimuat
+        window.onload = function () {
+            buildSessionWorld();
+            mainLoop();
+        };
+    </script>
+</body>
+</html>
